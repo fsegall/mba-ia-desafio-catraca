@@ -20,6 +20,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
     "@prisma/client": "^5",
     "bcryptjs": "^3.0.3",
     "dotenv": "^16",

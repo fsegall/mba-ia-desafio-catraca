@@ -104,12 +104,13 @@ resolve_ports() {
 write_backend_env() {
     local block
     block="PORT=${APP_BACKEND_PORT}
-LOG_LEVEL=info"
+LOG_LEVEL=info
+WEB_ORIGIN=http://localhost:${APP_WEB_PORT}"
     if [ "$HAS_DB" = "true" ]; then
         block="${block}
 DATABASE_URL=${APP_DB_URL}"
     fi
-    app_write_env_keys "$PROJECT_DIR/apps/backend/.env" '^(PORT|LOG_LEVEL|DATABASE_URL)=' "$block"
+    app_write_env_keys "$PROJECT_DIR/apps/backend/.env" '^(PORT|LOG_LEVEL|WEB_ORIGIN|DATABASE_URL)=' "$block"
 }
 
 write_web_env() {
@@ -117,8 +118,9 @@ write_web_env() {
     local block
     block="PORT=${APP_WEB_PORT}
 BACKEND_INTERNAL_URL=http://localhost:${APP_BACKEND_PORT}
+NEXT_PUBLIC_BACKEND_URL=http://localhost:${APP_BACKEND_PORT}
 NEXT_PUBLIC_WEB_BASE_URL=http://localhost:${APP_WEB_PORT}"
-    app_write_env_keys "$PROJECT_DIR/apps/web/.env.local" '^(PORT|BACKEND_INTERNAL_URL|NEXT_PUBLIC_WEB_BASE_URL)=' "$block"
+    app_write_env_keys "$PROJECT_DIR/apps/web/.env.local" '^(PORT|BACKEND_INTERNAL_URL|NEXT_PUBLIC_BACKEND_URL|NEXT_PUBLIC_WEB_BASE_URL)=' "$block"
 }
 
 install_npm_deps() {

@@ -72,6 +72,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const app = buildFastifyServer({
     routes,
     logger: { level: config.logLevel },
+    corsOrigin: config.webOrigin,
     sessionCookieName: config.sessionCookieName,
     resolveSessionUser: async (token) => {
       const output = await getCurrentUser.execute({ token });

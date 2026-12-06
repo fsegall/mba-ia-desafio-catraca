@@ -3,6 +3,7 @@ import Fastify, {
   type FastifyReply,
   type FastifyRequest,
 } from "fastify";
+import cors from "@fastify/cors";
 import { toHttpResponse } from "./error-handler";
 import { parseCookie } from "./cookies";
 import type { AuthenticatedUser, HttpMethod, HttpRequest, HttpRoute } from "./types";
@@ -14,10 +15,14 @@ type BuildFastifyServerInput = {
   logger: { level: "debug" | "info" | "warn" | "error" };
   sessionCookieName?: string;
   resolveSessionUser?: ResolveSessionUser;
+  corsOrigin?: string;
 };
 
 export function buildFastifyServer(input: BuildFastifyServerInput): FastifyInstance {
   const app = Fastify({ logger: input.logger });
+  if (input.corsOrigin) {
+    void app.register(cors, { origin: input.corsOrigin, credentials: true });
+  }
   registerErrorHandler(app);
   registerRoutes(app, input);
   return app;
