@@ -29,6 +29,6 @@
 
 ### Stage 4: Seed e frontend
 
-**9. Seed de contas de organizador** - Criar o script de seed idempotente que garante a existência das duas contas de organizador exigidas pelo harness, reaproveitando o mesmo caso de uso de criação de conta usado no cadastro (sem passar pela rota HTTP). Referência: spec seção 3 (convenção de seeding) e `AGENTS.md`.
+**9. Seed de contas** - Criar o script de seed idempotente que garante a existência das duas contas de organizador e de uma conta de participante exigidas pelo harness (Requisito 3), reaproveitando os mesmos blocos de domínio usados no cadastro — entidade `User.create` + hash de senha + repositório — sem passar pela rota HTTP nem pelo caso de uso de cadastro (que é específico de participante e cria uma sessão a cada chamada, desnecessária aqui). Referência: spec seção 3 (convenção de seeding) e `AGENTS.md`.
 
 **10. Telas de cadastro e login** - Construir as páginas de cadastro de participante e de login compartilhado (participante e organizador), com o client helper que fala com as quatro rotas e redireciona conforme o papel retornado. Referência: spec seção 4.

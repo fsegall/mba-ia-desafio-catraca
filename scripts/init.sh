@@ -133,6 +133,7 @@ run_prisma() {
     [ "$HAS_DB" = "true" ] || return 0
     npm --workspace @catraca/backend run prisma:generate --silent > /dev/null
     (cd "$PROJECT_DIR/apps/backend" && DATABASE_URL="$APP_DB_URL" npx prisma migrate deploy)
+    (cd "$PROJECT_DIR/apps/backend" && DATABASE_URL="$APP_DB_URL" npx prisma db seed)
 }
 
 start_detached() {
