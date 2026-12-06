@@ -4,26 +4,31 @@ import Fastify, {
   type FastifyRequest,
 } from "fastify";
 import { toHttpResponse } from "./error-handler";
-import type { HttpMethod, HttpRequest, HttpRoute } from "./types";
+import { parseCookie } from "./cookies";
+import type { AuthenticatedUser, HttpMethod, HttpRequest, HttpRoute } from "./types";
+
+export type ResolveSessionUser = (token: string) => Promise<AuthenticatedUser | null>;
 
 type BuildFastifyServerInput = {
   routes: HttpRoute[];
   logger: { level: "debug" | "info" | "warn" | "error" };
+  sessionCookieName?: string;
+  resolveSessionUser?: ResolveSessionUser;
 };
 
 export function buildFastifyServer(input: BuildFastifyServerInput): FastifyInstance {
   const app = Fastify({ logger: input.logger });
   registerErrorHandler(app);
-  registerRoutes(app, input.routes);
+  registerRoutes(app, input);
   return app;
 }
 
-function registerRoutes(app: FastifyInstance, routes: HttpRoute[]): void {
-  for (const route of routes) {
+function registerRoutes(app: FastifyInstance, input: BuildFastifyServerInput): void {
+  for (const route of input.routes) {
     app.route({
       method: route.method,
       url: route.path,
-      handler: async (request, reply) => handleRoute(route, request, reply),
+      handler: async (request, reply) => handleRoute(route, request, reply, input),
     });
   }
 }
@@ -40,15 +45,21 @@ async function handleRoute(
   route: HttpRoute,
   request: FastifyRequest,
   reply: FastifyReply,
+  input: BuildFastifyServerInput,
 ): Promise<unknown> {
-  const response = await route.handler.handle(toHttpRequest(route.method, request));
+  const httpRequest = await toHttpRequest(route.method, request, input);
+  const response = await route.handler.handle(httpRequest);
   void reply.status(response.status);
   setHeaders(reply, response.headers);
   return response.body ?? null;
 }
 
-function toHttpRequest(method: HttpMethod, request: FastifyRequest): HttpRequest {
-  return {
+async function toHttpRequest(
+  method: HttpMethod,
+  request: FastifyRequest,
+  input: BuildFastifyServerInput,
+): Promise<HttpRequest> {
+  const httpRequest: HttpRequest = {
     method,
     path: request.url,
     params: toStringRecord(request.params),
@@ -56,6 +67,16 @@ function toHttpRequest(method: HttpMethod, request: FastifyRequest): HttpRequest
     body: request.body,
     headers: request.headers,
   };
+
+  if (input.sessionCookieName && input.resolveSessionUser) {
+    const token = parseCookie(request.headers.cookie, input.sessionCookieName);
+    if (token) {
+      const user = await input.resolveSessionUser(token);
+      if (user) httpRequest.user = user;
+    }
+  }
+
+  return httpRequest;
 }
 
 function toStringRecord(value: unknown): Record<string, string> {

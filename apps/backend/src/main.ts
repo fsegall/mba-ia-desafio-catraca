@@ -5,21 +5,79 @@ import type { FastifyInstance } from "fastify";
 import { config } from "@/config/env";
 import { GetHelloUseCase } from "@/usecase/hello/get-hello.usecase";
 import { GetHealthUseCase } from "@/usecase/health/get-health.usecase";
+import { RegisterParticipantUseCase } from "@/usecase/auth/register-participant.usecase";
+import { LoginUseCase } from "@/usecase/auth/login.usecase";
+import { LogoutUseCase } from "@/usecase/auth/logout.usecase";
+import { GetCurrentUserUseCase } from "@/usecase/auth/get-current-user.usecase";
 import { PrismaDatabaseHealthGateway } from "@/infra/gateway/prisma-database-health.gateway";
+import { PrismaUserRepository } from "@/infra/persistence/prisma-user.repository";
+import { PrismaSessionRepository } from "@/infra/persistence/prisma-session.repository";
+import { BcryptPasswordHasher } from "@/infra/security/bcrypt-password-hasher";
+import { RandomSessionTokenGenerator } from "@/infra/security/random-session-token.generator";
 import { GetHelloHandler } from "@/infra/http/hello/get-hello.handler";
 import { GetHealthHandler } from "@/infra/http/health/get-health.handler";
+import { RegisterHandler } from "@/infra/http/auth/register.handler";
+import { LoginHandler } from "@/infra/http/auth/login.handler";
+import { LogoutHandler } from "@/infra/http/auth/logout.handler";
+import { GetMeHandler } from "@/infra/http/auth/get-me.handler";
 import { buildHttpRoutes } from "@/infra/http/index";
 import { buildFastifyServer } from "@/infra/http/fastify-server";
 
 export function bootstrap(): Promise<FastifyInstance> {
   const prisma = new PrismaClient({ datasources: { db: { url: config.databaseUrl } } });
   const databaseHealth = new PrismaDatabaseHealthGateway(prisma);
+  const userRepository = new PrismaUserRepository(prisma);
+  const sessionRepository = new PrismaSessionRepository(prisma);
+  const passwordHasher = new BcryptPasswordHasher();
+  const sessionTokenGenerator = new RandomSessionTokenGenerator();
+
   const getHello = new GetHelloUseCase();
   const getHealth = new GetHealthUseCase(databaseHealth);
+  const registerParticipant = new RegisterParticipantUseCase(
+    userRepository,
+    sessionRepository,
+    passwordHasher,
+    sessionTokenGenerator,
+    config.sessionTtlMs,
+  );
+  const login = new LoginUseCase(
+    userRepository,
+    sessionRepository,
+    passwordHasher,
+    sessionTokenGenerator,
+    config.sessionTtlMs,
+  );
+  const logout = new LogoutUseCase(sessionRepository);
+  const getCurrentUser = new GetCurrentUserUseCase(sessionRepository, userRepository);
+
   const getHelloHandler = new GetHelloHandler(getHello);
   const getHealthHandler = new GetHealthHandler(getHealth);
-  const routes = buildHttpRoutes({ getHelloHandler, getHealthHandler });
-  const app = buildFastifyServer({ routes, logger: { level: config.logLevel } });
+  const registerHandler = new RegisterHandler(
+    registerParticipant,
+    config.sessionCookieName,
+    config.sessionTtlMs,
+  );
+  const loginHandler = new LoginHandler(login, config.sessionCookieName, config.sessionTtlMs);
+  const logoutHandler = new LogoutHandler(logout, config.sessionCookieName);
+  const getMeHandler = new GetMeHandler();
+
+  const routes = buildHttpRoutes({
+    getHelloHandler,
+    getHealthHandler,
+    registerHandler,
+    loginHandler,
+    logoutHandler,
+    getMeHandler,
+  });
+  const app = buildFastifyServer({
+    routes,
+    logger: { level: config.logLevel },
+    sessionCookieName: config.sessionCookieName,
+    resolveSessionUser: async (token) => {
+      const output = await getCurrentUser.execute({ token });
+      return output.user;
+    },
+  });
 
   app.addHook("onClose", () => prisma.$disconnect());
   return Promise.resolve(app);

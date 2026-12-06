@@ -128,7 +128,7 @@ module.exports = {
           '^src/main\\.ts$',
           '^src/config/env\\.ts$',
           '^src/domain/_shared/',
-          '^src/domain/health/database-health\\.gateway\\.ts$',
+          '^src/domain/[^/]+/[^/]+\\.(repository|gateway)\\.ts$', // interfaces, consumed only via `import type`
           '^src/usecase/[^/]+/[^/]+\\.dto\\.ts$',
           '^src/infra/http/(handler|types)\\.ts$',
           '^src/infra/http/middleware/',

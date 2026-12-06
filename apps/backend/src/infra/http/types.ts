@@ -1,4 +1,13 @@
+import type { UserRole } from "@/domain/user/user.entity";
+
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+export type AuthenticatedUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+};
 
 export type HttpRequest = {
   method: HttpMethod;
@@ -7,7 +16,7 @@ export type HttpRequest = {
   query: Record<string, string | string[] | undefined>;
   body: unknown;
   headers: Record<string, string | string[] | undefined>;
-  user?: { id: string; isAdmin: boolean };
+  user?: AuthenticatedUser;
 };
 
 export type HttpResponse = {
