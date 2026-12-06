@@ -8,13 +8,13 @@
       "priority": 1,
       "wave": 1,
       "dependencies": [],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F01-autenticacao-e-contas/eval-report-2026-12-06T04-04-16Z.md",
       "started_at": "2026-12-06T00:09:00Z",
-      "updated_at": "2026-12-06T03:55:00Z",
-      "completed_at": null
+      "updated_at": "2026-12-06T05:00:00Z",
+      "completed_at": "2026-12-06T05:00:00Z"
     },
     "F02": {
       "name": "Gestão de Eventos",
