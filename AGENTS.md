@@ -51,7 +51,7 @@ Catraca — venda de ingressos para eventos pequenos (shows em bar, workshops, m
 ## Artefatos SDD (por feature)
 
 - PRD: `docs/PRD.md`.
-- Por feature, em `features/F0X-slug/`: `spec.md`, `plan.md`, `contract.md`, `reports/eval-*.md`.
+- Por feature, em `docs/F0X-slug/`: `spec.md`, `plan.md`, `contract.md`, `reports/eval-*.md` (convenção fixa da skill `spec-writer`).
 - Estado do projeto (status + relatório mais recente por feature): `docs/state.json`.
 - Quem implementa uma feature nunca é quem a avalia (sessão/subagente separado, contexto vazio) — ver skill `evaluator`.
 
