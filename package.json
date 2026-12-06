@@ -1,0 +1,22 @@
+{
+  "name": "catraca",
+  "private": true,
+  "workspaces": [
+    "apps/backend",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace @catraca/backend run dev",
+    "dev:web": "npm --workspace @catraca/web run dev",
+    "build": "npm --workspace @catraca/web run build && npm --workspace @catraca/backend run build",
+    "test": "npm --workspace @catraca/backend run test",
+    "lint": "npm --workspace @catraca/web run lint && npm --workspace @catraca/backend run lint",
+    "typecheck": "npm --workspace @catraca/web run typecheck && npm --workspace @catraca/backend run typecheck",
+    "gates": "node scripts/run-gates.mjs"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree": "8.50.0",
+    "@typescript-eslint/visitor-keys": "8.50.0",
+    "postcss": "8.5.10"
+  }
+}

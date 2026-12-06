@@ -1,0 +1,11 @@
+{
+  "F01": { "name": "Autenticação e Contas", "status": "pending", "latestReport": null },
+  "F02": { "name": "Gestão de Eventos", "status": "pending", "latestReport": null },
+  "F04": { "name": "Compra de Ingresso", "status": "pending", "latestReport": null },
+  "F03": { "name": "Vitrine Pública", "status": "pending", "latestReport": null },
+  "F05": { "name": "Meus Ingressos", "status": "pending", "latestReport": null },
+  "F06": { "name": "Check-in", "status": "pending", "latestReport": null },
+  "F07": { "name": "Cancelamento de Evento", "status": "pending", "latestReport": null },
+  "F08": { "name": "Painel do Evento", "status": "pending", "latestReport": null },
+  "F09": { "name": "API de Parceiros", "status": "pending", "latestReport": null }
+}
