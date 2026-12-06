@@ -11,3 +11,45 @@ export class UnexpectedAppError extends AppError {
     super(message);
   }
 }
+
+export class ConflictError extends AppError {
+  readonly status = 409;
+
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export class UnauthenticatedError extends AppError {
+  readonly status = 401;
+
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export class ForbiddenError extends AppError {
+  readonly status = 403;
+
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export class ValidationError extends AppError {
+  readonly code = "VALIDATION_ERROR";
+  readonly status = 422;
+
+  constructor(message: string) {
+    super(message);
+  }
+}
