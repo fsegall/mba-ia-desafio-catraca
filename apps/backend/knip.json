@@ -5,7 +5,6 @@
   "ignore": [
     "src/domain/_shared/**",
     "src/infra/http/handler.ts",
-    "src/infra/http/middleware/**",
     "src/infra/persistence/**"
   ],
   "ignoreBinaries": ["eslint", "tsc", "tsx", "vitest", "prisma"],
