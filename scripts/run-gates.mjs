@@ -1,17 +1,29 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const NPX = process.platform === "win32" ? "npx.cmd" : "npx";
+// `npx` resolves its shim through a shell PATH lookup, which breaks when any
+// ancestor directory name contains a colon (a `:` in a path corrupts the
+// colon-joined PATH string). Resolving each binary's `node_modules/.bin` entry
+// directly and invoking it with `node` sidesteps the shell/PATH lookup entirely.
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function resolveBin(name) {
+  const binPath = resolve(repoRoot, "node_modules/.bin", name);
+  return existsSync(binPath) ? binPath : name;
+}
+
+const NODE = process.execPath;
 
 const GATES = [
-  ["TypeScript", NPX, ["tsc", "--noEmit", "-p", "tsconfig.json"]],
-  ["ESLint", NPX, ["eslint", ".", "--max-warnings=0"]],
-  ["Dependency Cruiser", NPX, ["depcruise", "src", "--config", ".dependency-cruiser.cjs"]],
-  ["Architecture", NPX, ["tsx", "scripts/check-architecture.ts"]],
-  ["Madge", NPX, ["madge", "--circular", "--extensions", "ts", "--json", "src"]],
-  ["Knip", NPX, ["knip"]],
+  ["TypeScript", NODE, [resolveBin("tsc"), "--noEmit", "-p", "tsconfig.json"]],
+  ["ESLint", NODE, [resolveBin("eslint"), ".", "--max-warnings=0"]],
+  ["Dependency Cruiser", NODE, [resolveBin("depcruise"), "src", "--config", ".dependency-cruiser.cjs"]],
+  ["Architecture", NODE, [resolveBin("tsx"), "scripts/check-architecture.ts"]],
+  ["Madge", NODE, [resolveBin("madge"), "--circular", "--extensions", "ts", "--json", "src"]],
+  ["Knip", NODE, [resolveBin("knip")]],
 ];
 
 function resolveTargetDir() {

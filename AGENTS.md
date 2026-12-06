@@ -51,9 +51,9 @@ Catraca — venda de ingressos para eventos pequenos (shows em bar, workshops, m
 ## Artefatos SDD (por feature)
 
 - PRD: `docs/PRD.md`.
-- Por feature, em `docs/F0X-slug/`: `spec.md`, `plan.md`, `contract.md`, `reports/eval-*.md` (convenção fixa da skill `spec-writer`).
-- Estado do projeto (status + relatório mais recente por feature): `docs/state.json`.
-- Quem implementa uma feature nunca é quem a avalia (sessão/subagente separado, contexto vazio) — ver skill `evaluator`.
+- Por feature, em `docs/F0X-slug/`: `spec.md`, `plan.md`, `contract.md`, `eval-report-<timestamp>.md`, `orchestration-<run-id>.md` (convenção fixa das skills `spec-writer`/`evaluator`/`implement-and-evaluate` — arquivos irmãos de `contract.md`, não numa subpasta).
+- Estado do projeto (status, wave, dependências, ciclos, relatório mais recente por feature): `docs/prd_progress.json` (schema canônico, ver `prd-writer/SKILL.md` § PROGRESS FILE SCHEMA). Lido/escrito por `implement-feature`, `evaluator`, `fix-runner` e `implement-and-evaluate`.
+- Quem implementa uma feature nunca é quem a avalia (sessão/subagente separado, contexto vazio) — ver skill `evaluator`. Fluxo completo orquestrado por `implement-and-evaluate` (implementer → evaluator → fix-runner, até veredito limpo ou esgotar o orçamento de retries).
 
 ## Rules
 
