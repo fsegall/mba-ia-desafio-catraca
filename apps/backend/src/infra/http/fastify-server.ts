@@ -21,7 +21,13 @@ type BuildFastifyServerInput = {
 export function buildFastifyServer(input: BuildFastifyServerInput): FastifyInstance {
   const app = Fastify({ logger: input.logger });
   if (input.corsOrigin) {
-    void app.register(cors, { origin: input.corsOrigin, credentials: true });
+    // @fastify/cors's own default ("GET,HEAD,POST") silently blocks PATCH/PUT/DELETE
+    // preflights; list every method this API uses instead of trusting that default.
+    void app.register(cors, {
+      origin: input.corsOrigin,
+      credentials: true,
+      methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE"],
+    });
   }
   registerErrorHandler(app);
   registerRoutes(app, input);
