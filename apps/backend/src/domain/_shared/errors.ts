@@ -53,3 +53,25 @@ export class ValidationError extends AppError {
     super(message);
   }
 }
+
+export class NotFoundError extends AppError {
+  readonly status = 404;
+
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export class UnprocessableEntityError extends AppError {
+  readonly status = 422;
+
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}

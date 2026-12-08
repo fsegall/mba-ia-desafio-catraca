@@ -21,6 +21,7 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
 
   sessions Session[]
+  events   Event[]
 
   @@map("users")
 }
@@ -35,4 +36,29 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("sessions")
+}
+
+enum EventStatus {
+  draft
+  published
+  cancelled
+}
+
+model Event {
+  id             String      @id @default(cuid())
+  organizerId    String      @map("organizer_id")
+  name           String      @db.VarChar(160)
+  startsAt       DateTime    @map("starts_at")
+  venue          String      @db.VarChar(200)
+  capacityTotal  Int         @map("capacity_total")
+  priceCents     Int         @map("price_cents")
+  status         EventStatus @default(draft)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  organizer User @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@index([organizerId], map: "ix_events_organizer_id")
+  @@index([status], map: "ix_events_status")
+  @@map("events")
 }
