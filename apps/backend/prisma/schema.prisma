@@ -22,6 +22,7 @@ model User {
 
   sessions Session[]
   events   Event[]
+  tickets  Ticket[]
 
   @@map("users")
 }
@@ -57,8 +58,37 @@ model Event {
   updatedAt      DateTime    @updatedAt @map("updated_at")
 
   organizer User @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  tickets   Ticket[]
 
   @@index([organizerId], map: "ix_events_organizer_id")
   @@index([status], map: "ix_events_status")
   @@map("events")
+}
+
+enum TicketStatus {
+  pending
+  confirmed
+  declined
+  cancelled
+  refunded
+}
+
+model Ticket {
+  id              String       @id @default(cuid())
+  eventId         String       @map("event_id")
+  participantId   String?      @map("participant_id")
+  code            String       @unique @db.VarChar(8)
+  status          TicketStatus @default(pending)
+  priceCentsPaid  Int          @map("price_paid_cents")
+  checkedIn       Boolean      @default(false) @map("checked_in")
+  checkedInAt     DateTime?    @map("checked_in_at")
+  buyerEmail      String?      @map("buyer_email") @db.VarChar(255)
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  event       Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participant User? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, status], map: "ix_tickets_event_status")
+  @@index([participantId], map: "ix_tickets_participant")
+  @@map("tickets")
 }
