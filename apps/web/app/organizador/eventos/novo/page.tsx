@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createEvent, EventApiError } from "@/lib/events";
+import { FormField } from "@/components/form-field";
 
 export default function NovoEventoPage() {
   const router = useRouter();
@@ -41,64 +42,49 @@ export default function NovoEventoPage() {
         <h1 className="text-3xl font-semibold">Novo evento</h1>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm">
-            Nome
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Nome"
+            type="text"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
 
-          <label className="flex flex-col gap-1 text-sm">
-            Data e hora
-            <input
-              type="datetime-local"
-              required
-              value={startsAt}
-              onChange={(event) => setStartsAt(event.target.value)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Data e hora"
+            type="datetime-local"
+            required
+            value={startsAt}
+            onChange={(event) => setStartsAt(event.target.value)}
+          />
 
-          <label className="flex flex-col gap-1 text-sm">
-            Local
-            <input
-              type="text"
-              required
-              value={venue}
-              onChange={(event) => setVenue(event.target.value)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Local"
+            type="text"
+            required
+            value={venue}
+            onChange={(event) => setVenue(event.target.value)}
+          />
 
-          <label className="flex flex-col gap-1 text-sm">
-            Lotação
-            <input
-              type="number"
-              required
-              min={1}
-              step={1}
-              value={capacityTotal}
-              onChange={(event) => setCapacityTotal(event.target.value)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Lotação"
+            type="number"
+            required
+            min={1}
+            step={1}
+            value={capacityTotal}
+            onChange={(event) => setCapacityTotal(event.target.value)}
+          />
 
-          <label className="flex flex-col gap-1 text-sm">
-            Preço (R$)
-            <input
-              type="number"
-              required
-              min={0.01}
-              step={0.01}
-              value={priceCents}
-              onChange={(event) => setPriceCents(event.target.value)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Preço (R$)"
+            type="number"
+            required
+            min={0.01}
+            step={0.01}
+            value={priceCents}
+            onChange={(event) => setPriceCents(event.target.value)}
+          />
 
           {error && (
             <p role="alert" className="text-sm text-red-400">

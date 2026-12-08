@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { editEvent, EventApiError, getEvent, publishEvent, type EventDetail } from "@/lib/events";
+import { FormField } from "@/components/form-field";
 
 export function EventManagementView({ eventId }: { eventId: string }) {
   const [event, setEvent] = useState<EventDetail | null>(null);
@@ -83,31 +84,25 @@ export function EventManagementView({ eventId }: { eventId: string }) {
         </dl>
 
         <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm">
-            Lotação
-            <input
-              name="capacityTotal"
-              type="number"
-              required
-              min={1}
-              step={1}
-              defaultValue={event.capacityTotal}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Lotação"
+            name="capacityTotal"
+            type="number"
+            required
+            min={1}
+            step={1}
+            defaultValue={event.capacityTotal}
+          />
 
-          <label className="flex flex-col gap-1 text-sm">
-            Preço (R$)
-            <input
-              name="priceCents"
-              type="number"
-              required
-              min={0.01}
-              step={0.01}
-              defaultValue={(event.priceCents / 100).toFixed(2)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Preço (R$)"
+            name="priceCents"
+            type="number"
+            required
+            min={0.01}
+            step={0.01}
+            defaultValue={(event.priceCents / 100).toFixed(2)}
+          />
 
           {actionError && (
             <p role="alert" className="text-sm text-red-400">

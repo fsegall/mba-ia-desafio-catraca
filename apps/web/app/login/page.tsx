@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { login, AuthError } from "@/lib/auth";
+import { FormField } from "@/components/form-field";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,27 +37,21 @@ export default function LoginPage() {
         <h1 className="text-3xl font-semibold">Entrar</h1>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm">
-            E-mail
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="E-mail"
+            type="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
 
-          <label className="flex flex-col gap-1 text-sm">
-            Senha
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
-            />
-          </label>
+          <FormField
+            label="Senha"
+            type="password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
 
           {error && (
             <p role="alert" className="text-sm text-red-400">
