@@ -12,6 +12,13 @@ const schema = z.object({
     .int()
     .positive()
     .default(7 * 24 * 60 * 60 * 1000),
+  // Quando definido, comprime proporcionalmente as janelas do gateway simulado
+  // (2-5s e 30-40s) por este divisor, só pra acelerar teste/dev local. Vazio
+  // ou ausente = janelas reais do PRD (o modo usado pelo avaliador).
+  gatewayFastModeDivisor: z.preprocess(
+    (v) => (v === undefined || v === "" ? undefined : v),
+    z.coerce.number().positive().optional(),
+  ),
 });
 
 const parsed = schema.safeParse({
@@ -21,6 +28,7 @@ const parsed = schema.safeParse({
   webOrigin: process.env["WEB_ORIGIN"],
   sessionCookieName: process.env["SESSION_COOKIE_NAME"],
   sessionTtlMs: process.env["SESSION_TTL_MS"],
+  gatewayFastModeDivisor: process.env["GATEWAY_FAST_MODE"],
 });
 
 if (!parsed.success) {
