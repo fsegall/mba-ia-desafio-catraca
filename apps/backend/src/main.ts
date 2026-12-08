@@ -14,11 +14,15 @@ import { EditEventUseCase } from "@/usecase/event/edit-event.usecase";
 import { PublishEventUseCase } from "@/usecase/event/publish-event.usecase";
 import { ListMyEventsUseCase } from "@/usecase/event/list-my-events.usecase";
 import { GetEventForOrganizerUseCase } from "@/usecase/event/get-event-for-organizer.usecase";
+import { PurchaseTicketUseCase } from "@/usecase/ticket/purchase-ticket.usecase";
+import { ResolveGatewayOutcomeUseCase } from "@/usecase/ticket/resolve-gateway-outcome.usecase";
 import { PrismaDatabaseHealthGateway } from "@/infra/gateway/prisma-database-health.gateway";
-import { ZeroEventOccupancyGateway } from "@/infra/gateway/zero-event-occupancy.gateway";
+import { PaymentGatewaySimulator } from "@/infra/gateway/payment-gateway.simulator";
 import { PrismaUserRepository } from "@/infra/persistence/prisma-user.repository";
 import { PrismaSessionRepository } from "@/infra/persistence/prisma-session.repository";
 import { PrismaEventRepository } from "@/infra/persistence/prisma-event.repository";
+import { PrismaTicketRepository } from "@/infra/persistence/prisma-ticket.repository";
+import { PrismaEventOccupancyAdapter } from "@/infra/persistence/prisma-event-occupancy.adapter";
 import { BcryptPasswordHasher } from "@/infra/security/bcrypt-password-hasher";
 import { RandomSessionTokenGenerator } from "@/infra/security/random-session-token.generator";
 import { GetHelloHandler } from "@/infra/http/hello/get-hello.handler";
@@ -32,6 +36,7 @@ import { EditEventHandler } from "@/infra/http/event/edit-event.handler";
 import { PublishEventHandler } from "@/infra/http/event/publish-event.handler";
 import { ListMyEventsHandler } from "@/infra/http/event/list-my-events.handler";
 import { GetEventHandler } from "@/infra/http/event/get-event.handler";
+import { PurchaseTicketHandler } from "@/infra/http/ticket/purchase-ticket.handler";
 import { buildHttpRoutes } from "@/infra/http/index";
 import { buildFastifyServer } from "@/infra/http/fastify-server";
 
@@ -41,9 +46,11 @@ export function bootstrap(): Promise<FastifyInstance> {
   const userRepository = new PrismaUserRepository(prisma);
   const sessionRepository = new PrismaSessionRepository(prisma);
   const eventRepository = new PrismaEventRepository(prisma);
+  const ticketRepository = new PrismaTicketRepository(prisma);
   const passwordHasher = new BcryptPasswordHasher();
   const sessionTokenGenerator = new RandomSessionTokenGenerator();
-  const eventOccupancyGateway = new ZeroEventOccupancyGateway();
+  const eventOccupancyGateway = new PrismaEventOccupancyAdapter(prisma);
+  const paymentGateway = new PaymentGatewaySimulator(config.gatewayFastModeDivisor);
 
   const getHello = new GetHelloUseCase();
   const getHealth = new GetHealthUseCase(databaseHealth);
@@ -69,6 +76,13 @@ export function bootstrap(): Promise<FastifyInstance> {
   const publishEvent = new PublishEventUseCase(eventRepository);
   const listMyEvents = new ListMyEventsUseCase(eventRepository);
   const getEventForOrganizer = new GetEventForOrganizerUseCase(eventRepository);
+  const resolveGatewayOutcome = new ResolveGatewayOutcomeUseCase(ticketRepository);
+  const purchaseTicket = new PurchaseTicketUseCase(
+    eventRepository,
+    ticketRepository,
+    paymentGateway,
+    resolveGatewayOutcome,
+  );
 
   const getHelloHandler = new GetHelloHandler(getHello);
   const getHealthHandler = new GetHealthHandler(getHealth);
@@ -85,6 +99,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const publishEventHandler = new PublishEventHandler(publishEvent);
   const listMyEventsHandler = new ListMyEventsHandler(listMyEvents);
   const getEventHandler = new GetEventHandler(getEventForOrganizer);
+  const purchaseTicketHandler = new PurchaseTicketHandler(purchaseTicket);
 
   const routes = buildHttpRoutes({
     getHelloHandler,
@@ -98,6 +113,7 @@ export function bootstrap(): Promise<FastifyInstance> {
     publishEventHandler,
     listMyEventsHandler,
     getEventHandler,
+    purchaseTicketHandler,
   });
   const app = buildFastifyServer({
     routes,
