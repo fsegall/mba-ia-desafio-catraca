@@ -1,0 +1,157 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { editEvent, EventApiError, getEvent, publishEvent, type EventDetail } from "@/lib/events";
+
+export function EventManagementView({ eventId }: { eventId: string }) {
+  const [event, setEvent] = useState<EventDetail | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    getEvent(eventId)
+      .then(setEvent)
+      .catch(() => setLoadError("Evento não encontrado."));
+  }, [eventId]);
+
+  async function handleEditSubmit(formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    if (!event) return;
+    setActionError(null);
+    setSubmitting(true);
+    const form = new FormData(formEvent.currentTarget);
+    try {
+      const updated = await editEvent(event.id, {
+        capacityTotal: Number(form.get("capacityTotal")),
+        priceCents: Math.round(Number(form.get("priceCents")) * 100),
+      });
+      setEvent(updated);
+    } catch (cause) {
+      setActionError(cause instanceof EventApiError ? cause.message : "Não foi possível salvar.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handlePublish() {
+    if (!event) return;
+    setActionError(null);
+    setSubmitting(true);
+    try {
+      const updated = await publishEvent(event.id);
+      setEvent(updated);
+    } catch (cause) {
+      setActionError(cause instanceof EventApiError ? cause.message : "Não foi possível publicar.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loadError) {
+    return (
+      <main className="min-h-screen bg-neutral-950 px-6 py-16 text-neutral-50">
+        <p role="alert" className="text-sm text-red-400">
+          {loadError}
+        </p>
+      </main>
+    );
+  }
+
+  if (!event) {
+    return (
+      <main className="min-h-screen bg-neutral-950 px-6 py-16 text-neutral-50">
+        <p className="text-sm text-neutral-400">Carregando...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-neutral-950 px-6 py-16 text-neutral-50">
+      <section className="mx-auto flex max-w-2xl flex-col gap-6">
+        <p className="text-sm uppercase text-emerald-300">catraca</p>
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-semibold">{event.name}</h1>
+          <span className="rounded border border-neutral-700 px-3 py-1 text-sm">{event.status}</span>
+        </div>
+
+        <dl className="grid grid-cols-2 gap-2 text-sm text-neutral-300">
+          <dt>Local</dt>
+          <dd>{event.venue}</dd>
+          <dt>Data</dt>
+          <dd>{new Date(event.startsAt).toLocaleString("pt-BR")}</dd>
+        </dl>
+
+        <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1 text-sm">
+            Lotação
+            <input
+              name="capacityTotal"
+              type="number"
+              required
+              min={1}
+              step={1}
+              defaultValue={event.capacityTotal}
+              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm">
+            Preço (R$)
+            <input
+              name="priceCents"
+              type="number"
+              required
+              min={0.01}
+              step={0.01}
+              defaultValue={(event.priceCents / 100).toFixed(2)}
+              className="rounded border border-neutral-700 bg-neutral-900 px-3 py-2"
+            />
+          </label>
+
+          {actionError && (
+            <p role="alert" className="text-sm text-red-400">
+              {actionError}
+            </p>
+          )}
+
+          <div className="flex gap-3">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded bg-emerald-400 px-4 py-2 font-medium text-neutral-950 disabled:opacity-50"
+            >
+              Salvar
+            </button>
+
+            {event.status === "draft" && (
+              <button
+                type="button"
+                onClick={handlePublish}
+                disabled={submitting}
+                className="rounded border border-emerald-400 px-4 py-2 font-medium text-emerald-300 disabled:opacity-50"
+              >
+                Publicar
+              </button>
+            )}
+          </div>
+        </form>
+
+        <div className="mt-6 flex flex-col gap-4 border-t border-neutral-800 pt-6">
+          <section>
+            <h2 className="text-lg font-medium text-neutral-300">Check-in</h2>
+            <p className="text-sm text-neutral-500">Disponível quando a feature de check-in for entregue.</p>
+          </section>
+          <section>
+            <h2 className="text-lg font-medium text-neutral-300">Cancelamento</h2>
+            <p className="text-sm text-neutral-500">Disponível quando a feature de cancelamento for entregue.</p>
+          </section>
+          <section>
+            <h2 className="text-lg font-medium text-neutral-300">Painel</h2>
+            <p className="text-sm text-neutral-500">Disponível quando a feature de painel for entregue.</p>
+          </section>
+        </div>
+      </section>
+    </main>
+  );
+}
