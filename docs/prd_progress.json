@@ -21,13 +21,13 @@
       "priority": 1,
       "wave": 2,
       "dependencies": ["F01"],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F02-gestao-de-eventos/eval-report-2026-12-08T16-12-23Z.md",
       "started_at": "2026-12-08T11:55:00Z",
-      "updated_at": "2026-12-08T15:40:00Z",
-      "completed_at": null
+      "updated_at": "2026-12-08T16:12:23Z",
+      "completed_at": "2026-12-08T16:12:23Z"
     },
     "F04": {
       "name": "Compra de Ingresso",
