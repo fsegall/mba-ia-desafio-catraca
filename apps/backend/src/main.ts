@@ -9,9 +9,16 @@ import { RegisterParticipantUseCase } from "@/usecase/auth/register-participant.
 import { LoginUseCase } from "@/usecase/auth/login.usecase";
 import { LogoutUseCase } from "@/usecase/auth/logout.usecase";
 import { GetCurrentUserUseCase } from "@/usecase/auth/get-current-user.usecase";
+import { CreateEventUseCase } from "@/usecase/event/create-event.usecase";
+import { EditEventUseCase } from "@/usecase/event/edit-event.usecase";
+import { PublishEventUseCase } from "@/usecase/event/publish-event.usecase";
+import { ListMyEventsUseCase } from "@/usecase/event/list-my-events.usecase";
+import { GetEventForOrganizerUseCase } from "@/usecase/event/get-event-for-organizer.usecase";
 import { PrismaDatabaseHealthGateway } from "@/infra/gateway/prisma-database-health.gateway";
+import { ZeroEventOccupancyGateway } from "@/infra/gateway/zero-event-occupancy.gateway";
 import { PrismaUserRepository } from "@/infra/persistence/prisma-user.repository";
 import { PrismaSessionRepository } from "@/infra/persistence/prisma-session.repository";
+import { PrismaEventRepository } from "@/infra/persistence/prisma-event.repository";
 import { BcryptPasswordHasher } from "@/infra/security/bcrypt-password-hasher";
 import { RandomSessionTokenGenerator } from "@/infra/security/random-session-token.generator";
 import { GetHelloHandler } from "@/infra/http/hello/get-hello.handler";
@@ -20,6 +27,11 @@ import { RegisterHandler } from "@/infra/http/auth/register.handler";
 import { LoginHandler } from "@/infra/http/auth/login.handler";
 import { LogoutHandler } from "@/infra/http/auth/logout.handler";
 import { GetMeHandler } from "@/infra/http/auth/get-me.handler";
+import { CreateEventHandler } from "@/infra/http/event/create-event.handler";
+import { EditEventHandler } from "@/infra/http/event/edit-event.handler";
+import { PublishEventHandler } from "@/infra/http/event/publish-event.handler";
+import { ListMyEventsHandler } from "@/infra/http/event/list-my-events.handler";
+import { GetEventHandler } from "@/infra/http/event/get-event.handler";
 import { buildHttpRoutes } from "@/infra/http/index";
 import { buildFastifyServer } from "@/infra/http/fastify-server";
 
@@ -28,8 +40,10 @@ export function bootstrap(): Promise<FastifyInstance> {
   const databaseHealth = new PrismaDatabaseHealthGateway(prisma);
   const userRepository = new PrismaUserRepository(prisma);
   const sessionRepository = new PrismaSessionRepository(prisma);
+  const eventRepository = new PrismaEventRepository(prisma);
   const passwordHasher = new BcryptPasswordHasher();
   const sessionTokenGenerator = new RandomSessionTokenGenerator();
+  const eventOccupancyGateway = new ZeroEventOccupancyGateway();
 
   const getHello = new GetHelloUseCase();
   const getHealth = new GetHealthUseCase(databaseHealth);
@@ -50,6 +64,12 @@ export function bootstrap(): Promise<FastifyInstance> {
   const logout = new LogoutUseCase(sessionRepository);
   const getCurrentUser = new GetCurrentUserUseCase(sessionRepository, userRepository);
 
+  const createEvent = new CreateEventUseCase(eventRepository);
+  const editEvent = new EditEventUseCase(eventRepository, eventOccupancyGateway);
+  const publishEvent = new PublishEventUseCase(eventRepository);
+  const listMyEvents = new ListMyEventsUseCase(eventRepository);
+  const getEventForOrganizer = new GetEventForOrganizerUseCase(eventRepository);
+
   const getHelloHandler = new GetHelloHandler(getHello);
   const getHealthHandler = new GetHealthHandler(getHealth);
   const registerHandler = new RegisterHandler(
@@ -60,6 +80,11 @@ export function bootstrap(): Promise<FastifyInstance> {
   const loginHandler = new LoginHandler(login, config.sessionCookieName, config.sessionTtlMs);
   const logoutHandler = new LogoutHandler(logout, config.sessionCookieName);
   const getMeHandler = new GetMeHandler();
+  const createEventHandler = new CreateEventHandler(createEvent);
+  const editEventHandler = new EditEventHandler(editEvent);
+  const publishEventHandler = new PublishEventHandler(publishEvent);
+  const listMyEventsHandler = new ListMyEventsHandler(listMyEvents);
+  const getEventHandler = new GetEventHandler(getEventForOrganizer);
 
   const routes = buildHttpRoutes({
     getHelloHandler,
@@ -68,6 +93,11 @@ export function bootstrap(): Promise<FastifyInstance> {
     loginHandler,
     logoutHandler,
     getMeHandler,
+    createEventHandler,
+    editEventHandler,
+    publishEventHandler,
+    listMyEventsHandler,
+    getEventHandler,
   });
   const app = buildFastifyServer({
     routes,
