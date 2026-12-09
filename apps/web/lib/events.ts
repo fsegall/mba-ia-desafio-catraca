@@ -96,3 +96,16 @@ export async function checkInTicket(eventId: string, code: string): Promise<Chec
   });
   return payload.result;
 }
+
+export type EventPanel = {
+  confirmed: number;
+  pending: number;
+  checkedIn: number;
+  availableSeats: number;
+  revenueCents: number;
+  refunded: number;
+};
+
+export function getEventPanel(eventId: string): Promise<EventPanel> {
+  return request<EventPanel>(`/events/${eventId}/panel`);
+}
