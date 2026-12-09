@@ -86,13 +86,13 @@
       "priority": 1,
       "wave": 4,
       "dependencies": ["F02", "F04"],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F07-cancelamento-de-evento/eval-report-2026-12-09T19-02-48Z.md",
       "started_at": "2026-12-09T15:40:00Z",
-      "updated_at": "2026-12-09T18:35:42Z",
-      "completed_at": null
+      "updated_at": "2026-12-09T19:10:00Z",
+      "completed_at": "2026-12-09T19:10:00Z"
     },
     "F08": {
       "name": "Painel do Evento",
