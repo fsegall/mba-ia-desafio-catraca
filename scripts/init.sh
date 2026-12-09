@@ -28,15 +28,20 @@ require_startup_commands() {
 
 ensure_postgres() {
     [ "$HAS_DB" = "true" ] || return 0
-    if pg_isready -h 127.0.0.1 -p "$APP_PG_PORT" > /dev/null 2>&1; then
-        APP_PG_MODE="reuse"
-        log "PostgreSQL already running on :${APP_PG_PORT}."
-        return 0
-    fi
+    # Docker Compose first: it's this project's own Postgres, with known
+    # credentials (postgres:postgres) and a fixed port. Checking pg_isready
+    # before this risks "reuse" mode against a Postgres that only looks
+    # reachable (e.g. a pg_isready shim proxying to the compose container
+    # itself) but doesn't accept the passwordless connection "reuse" assumes.
     if [ -f "$PROJECT_DIR/docker-compose.yml" ] && command -v docker > /dev/null 2>&1 && docker info > /dev/null 2>&1; then
         docker compose -f "$PROJECT_DIR/docker-compose.yml" up -d postgres
         APP_PG_MODE="docker"
         wait_for_pg
+        return 0
+    fi
+    if pg_isready -h 127.0.0.1 -p "$APP_PG_PORT" > /dev/null 2>&1; then
+        APP_PG_MODE="reuse"
+        log "PostgreSQL already running on :${APP_PG_PORT}."
         return 0
     fi
     if [[ "$OSTYPE" == "darwin"* ]] && command -v brew > /dev/null 2>&1; then
