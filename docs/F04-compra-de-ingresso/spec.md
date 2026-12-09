@@ -136,7 +136,7 @@ graph TD
 |---|---|---|---|
 | `src/usecase/ticket/purchase-ticket.usecase.spec.ts` | Unit | `PurchaseTicketUseCase` | Cartão inválido, evento indisponível, delegação à transação |
 | `src/usecase/ticket/resolve-gateway-outcome.usecase.spec.ts` | Unit | `ResolveGatewayOutcomeUseCase` | Confirma/recusa quando pending; ignora quando não-pending |
-| `src/infra/persistence/prisma-ticket.repository.concurrency.spec.ts` | Integration | `createIfCapacityAvailable` | 30 chamadas concorrentes reais contra Postgres sobre evento de lotação 5 → exatamente 5 sucesso |
+| `src/infra/persistence/prisma-ticket.repository.spec.ts` | Integration | `createIfCapacityAvailable` | 30 chamadas concorrentes reais contra Postgres sobre evento de lotação 5 → exatamente 5 sucesso |
 | `src/infra/http/ticket/ticket.routes.spec.ts` | Integration | `POST /events/:id/purchases` | Caminho feliz, cartão inválido, evento indisponível, sold out |
 
 **For each test file, list functions:**
