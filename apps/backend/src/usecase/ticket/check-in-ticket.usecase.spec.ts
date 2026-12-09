@@ -6,6 +6,9 @@ import type { PageInput, PageOutput } from "@/domain/_shared/pagination";
 import { Ticket } from "@/domain/ticket/ticket.entity";
 import { TicketCode } from "@/domain/ticket/ticket-code.vo";
 import type { CreateTicketIfCapacityAvailableInput, TicketRepository } from "@/domain/ticket/ticket.repository";
+import type { PaymentGateway } from "@/domain/ticket/payment-gateway.gateway";
+import { PurchaseTicketUseCase } from "./purchase-ticket.usecase";
+import { ResolveGatewayOutcomeUseCase } from "./resolve-gateway-outcome.usecase";
 import { CheckInTicketUseCase } from "./check-in-ticket.usecase";
 
 const ORGANIZER_A = "organizer-a";
@@ -148,6 +151,47 @@ describe("CheckInTicketUseCase", () => {
     await expect(
       useCase.execute({ eventId: event.id, organizerId: ORGANIZER_B, code: "whatever" }),
     ).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("F06 <- F04: a purchased ticket is checkable-in only after the gateway confirms it (E2E-CHECKIN-GATEWAY-01)", () => {
+  it("rejects check-in while pending, then accepts it once the gateway resolves the same ticket", async () => {
+    const event = publishedEvent();
+    const eventRepository = new FakeEventRepository([event]);
+    const ticketRepository = new FakeTicketRepository([]);
+    const checkIn = new CheckInTicketUseCase(eventRepository, ticketRepository);
+
+    // Gateway de F04 sob controle do teste em vez do timer real: o ponto
+    // testado aqui é a transição pending -> confirmed observada pelo check-in
+    // de F06, não a janela de tempo real do simulador ou a resolução
+    // fire-and-forget do callback (já cobertas pelos testes de
+    // WRK-GATEWAY-* de F04) — por isso a resolução é invocada diretamente.
+    const noopGateway: PaymentGateway = { scheduleResolution: () => {} };
+    const resolveGatewayOutcome = new ResolveGatewayOutcomeUseCase(ticketRepository);
+    const purchase = new PurchaseTicketUseCase(eventRepository, ticketRepository, noopGateway, resolveGatewayOutcome);
+
+    const purchased = await purchase.execute({
+      eventId: event.id,
+      cardNumber: "4000000000000001",
+      participantId: "participant-1",
+    });
+    expect(purchased.status).toBe("pending");
+
+    const firstAttempt = await checkIn.execute({
+      eventId: event.id,
+      organizerId: ORGANIZER_A,
+      code: purchased.code,
+    });
+    expect(firstAttempt.result).toBe("not_confirmed");
+
+    await resolveGatewayOutcome.execute({ ticketId: purchased.ticketId, outcome: "confirmed" });
+
+    const secondAttempt = await checkIn.execute({
+      eventId: event.id,
+      organizerId: ORGANIZER_A,
+      code: purchased.code,
+    });
+    expect(secondAttempt.result).toBe("checked_in");
   });
 });
 
