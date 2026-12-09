@@ -7,4 +7,6 @@ export interface EventRepository {
   findById(id: string): Promise<Event | null>;
   findByIdForOrganizer(id: string, organizerId: string): Promise<Event | null>;
   listByOrganizer(organizerId: string, page: PageInput): Promise<PageOutput<Event>>;
+  /** Eventos `published` (nunca `draft`/`cancelled`) — usado pela vitrine e pela API de parceiros. */
+  listPublished(): Promise<Event[]>;
 }
