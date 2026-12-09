@@ -34,13 +34,13 @@
       "priority": 1,
       "wave": 3,
       "dependencies": ["F02"],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F04-compra-de-ingresso/eval-report-20261208T231330Z.md",
       "started_at": "2026-12-08T18:01:00Z",
-      "updated_at": "2026-12-08T19:00:00Z",
-      "completed_at": null
+      "updated_at": "2026-12-09T00:46:24Z",
+      "completed_at": "2026-12-09T00:46:24Z"
     },
     "F03": {
       "name": "Vitrine Pública",
