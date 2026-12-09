@@ -98,6 +98,16 @@ export class Event {
     this.props = { ...this.props, status: "published", updatedAt: new Date() };
   }
 
+  /**
+   * Vagas disponíveis a partir da ocupação já conhecida (tickets em
+   * pending/confirmed) — leitura derivada, nunca negativa. Usada pela
+   * vitrine pública (F03); quem conta a ocupação é o chamador (lê
+   * TicketRepository), este método só aplica a regra capacidade - ocupação.
+   */
+  availableSeats(occupiedSeats: number): number {
+    return Math.max(0, this.props.capacityTotal - occupiedSeats);
+  }
+
   get id(): string {
     return this.props.id;
   }

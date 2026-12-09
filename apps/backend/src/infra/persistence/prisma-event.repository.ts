@@ -48,6 +48,14 @@ export class PrismaEventRepository implements EventRepository {
 
     return { items: rows.map(toDomain), page: page.page, pageSize: page.pageSize, total };
   }
+
+  async listPublished(): Promise<Event[]> {
+    const rows = await this.prisma.event.findMany({
+      where: { status: "published" },
+      orderBy: { startsAt: "asc" },
+    });
+    return rows.map(toDomain);
+  }
 }
 
 function toDomain(row: PrismaEvent): Event {
