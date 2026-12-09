@@ -73,13 +73,13 @@
       "priority": 1,
       "wave": 4,
       "dependencies": ["F02", "F04"],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F06-check-in/eval-report-2026-12-09T13-08-20Z.md",
       "started_at": "2026-12-09T01:00:00Z",
-      "updated_at": "2026-12-09T01:55:00Z",
-      "completed_at": null
+      "updated_at": "2026-12-09T13:09:48Z",
+      "completed_at": "2026-12-09T13:09:48Z"
     },
     "F07": {
       "name": "Cancelamento de Evento",
