@@ -47,12 +47,12 @@
       "priority": 1,
       "wave": 4,
       "dependencies": ["F02", "F04"],
-      "status": "implementing",
+      "status": "implemented",
       "cycles": 0,
       "failure_reason": null,
       "report_path": null,
       "started_at": "2026-12-08T20:00:00Z",
-      "updated_at": "2026-12-08T20:00:00Z",
+      "updated_at": "2026-12-08T23:00:00Z",
       "completed_at": null
     },
     "F05": {
