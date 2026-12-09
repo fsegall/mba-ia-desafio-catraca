@@ -4,6 +4,8 @@ import { TicketCode } from "./ticket-code.vo";
 
 export type TicketStatus = "pending" | "confirmed" | "declined" | "cancelled" | "refunded";
 
+const OCCUPYING_STATUSES: ReadonlySet<TicketStatus> = new Set(["pending", "confirmed"]);
+
 type NewTicketInput = {
   eventId: string;
   participantId: string | null;
@@ -52,6 +54,15 @@ export class Ticket {
 
   static restore(props: TicketProps): Ticket {
     return new Ticket(props);
+  }
+
+  /**
+   * Regra de domínio sobre quais status ocupam vaga — pending/confirmed, a
+   * mesma usada pela guarda de concorrência de F04 (ver spec F03 Decisão 3).
+   * Centralizada aqui pra não duplicar o critério em cada consumidor.
+   */
+  static isOccupyingSeat(status: TicketStatus): boolean {
+    return OCCUPYING_STATUSES.has(status);
   }
 
   confirm(): void {

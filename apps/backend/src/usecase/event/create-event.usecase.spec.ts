@@ -117,4 +117,8 @@ class FakeEventRepository implements EventRepository {
   count(): number {
     return this.byId.size;
   }
+
+  listPublished(): Promise<Event[]> {
+    return Promise.resolve([...this.byId.values()].filter((event) => event.status === "published"));
+  }
 }

@@ -7,4 +7,10 @@ export interface EventRepository {
   findById(id: string): Promise<Event | null>;
   findByIdForOrganizer(id: string, organizerId: string): Promise<Event | null>;
   listByOrganizer(organizerId: string, page: PageInput): Promise<PageOutput<Event>>;
+  /**
+   * Eventos visíveis na vitrine pública (F03): filtra `status = 'published'`
+   * na consulta, não em memória — rascunho/cancelado nunca chegam a este
+   * retorno (ver spec F03 Decisão 2). Ordenado por `startsAt` ascendente.
+   */
+  listPublished(): Promise<Event[]>;
 }
