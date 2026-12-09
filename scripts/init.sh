@@ -133,9 +133,13 @@ install_npm_deps() {
 
 run_prisma() {
     [ "$HAS_DB" = "true" ] || return 0
-    npm --workspace @catraca/backend run prisma:generate --silent > /dev/null
-    (cd "$PROJECT_DIR/apps/backend" && DATABASE_URL="$APP_DB_URL" npx prisma migrate deploy)
-    (cd "$PROJECT_DIR/apps/backend" && DATABASE_URL="$APP_DB_URL" npx prisma db seed)
+    # `npm --workspace` / `npx` resolve to "command not found" on hosts where the
+    # project directory name contains a literal ":" (this repo's own folder does) —
+    # same root cause as the vitest workaround documented for backend tests.
+    # Invoke the already-installed local binaries directly instead.
+    (cd "$PROJECT_DIR/apps/backend" && DATABASE_URL="$APP_DB_URL" node ../../node_modules/.bin/prisma generate --allow-no-models > /dev/null)
+    (cd "$PROJECT_DIR/apps/backend" && DATABASE_URL="$APP_DB_URL" node ../../node_modules/.bin/prisma migrate deploy)
+    (cd "$PROJECT_DIR/apps/backend" && DATABASE_URL="$APP_DB_URL" node ../../node_modules/.bin/tsx prisma/seed.ts)
 }
 
 start_detached() {

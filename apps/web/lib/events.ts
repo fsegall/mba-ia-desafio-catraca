@@ -86,3 +86,13 @@ export async function publishEvent(id: string): Promise<EventDetail> {
   const payload = await request<{ event: EventDetail }>(`/events/${id}/publish`, { method: "POST" });
   return payload.event;
 }
+
+export type CheckInResult = "invalid" | "event_cancelled" | "not_confirmed" | "already_used" | "checked_in";
+
+export async function checkInTicket(eventId: string, code: string): Promise<CheckInResult> {
+  const payload = await request<{ result: CheckInResult }>(`/events/${eventId}/checkin`, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  return payload.result;
+}

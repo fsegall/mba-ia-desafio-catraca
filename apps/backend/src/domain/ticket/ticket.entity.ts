@@ -84,6 +84,29 @@ export class Ticket {
     }
   }
 
+  /**
+   * Marca a entrada como liberada. O caso de uso (F06) só chama este método
+   * depois de já ter descartado, em ordem fixa (R10), todas as condições que
+   * produzem uma mensagem diferente de "checked_in" — as duas checagens
+   * abaixo são uma rede de segurança do invariante do próprio agregado, não
+   * o lugar onde a cadeia de R10 é decidida.
+   */
+  checkIn(): void {
+    if (this.props.status !== "confirmed") {
+      throw new UnprocessableEntityError(
+        "INVALID_TICKET_TRANSITION",
+        `cannot check-in a ticket in status "${this.props.status}"`,
+      );
+    }
+    if (this.props.checkedIn) {
+      throw new UnprocessableEntityError(
+        "TICKET_ALREADY_CHECKED_IN",
+        `ticket "${this.props.id}" was already checked in at ${this.props.checkedInAt?.toISOString()}`,
+      );
+    }
+    this.props = { ...this.props, checkedIn: true, checkedInAt: new Date() };
+  }
+
   get id(): string {
     return this.props.id;
   }
