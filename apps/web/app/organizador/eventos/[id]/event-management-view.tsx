@@ -6,9 +6,11 @@ import {
   editEvent,
   EventApiError,
   getEvent,
+  getEventPanel,
   publishEvent,
   type CheckInResult,
   type EventDetail,
+  type EventPanel,
 } from "@/lib/events";
 import { FormField } from "@/components/form-field";
 
@@ -28,12 +30,20 @@ export function EventManagementView({ eventId }: { eventId: string }) {
   const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(null);
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [checkInSubmitting, setCheckInSubmitting] = useState(false);
+  const [panel, setPanel] = useState<EventPanel | null>(null);
+  const [panelError, setPanelError] = useState<string | null>(null);
 
   useEffect(() => {
     getEvent(eventId)
       .then(setEvent)
       .catch(() => setLoadError("Evento não encontrado."));
   }, [eventId]);
+
+  useEffect(() => {
+    getEventPanel(eventId)
+      .then(setPanel)
+      .catch(() => setPanelError("Não foi possível carregar o painel."));
+  }, [eventId, checkInResult]);
 
   async function handleEditSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
@@ -202,10 +212,33 @@ export function EventManagementView({ eventId }: { eventId: string }) {
           </section>
           <section>
             <h2 className="text-lg font-medium text-neutral-300">Painel</h2>
-            <p className="text-sm text-neutral-500">Disponível quando a feature de painel for entregue.</p>
+            {panelError && (
+              <p role="alert" className="mt-2 text-sm text-red-400">
+                {panelError}
+              </p>
+            )}
+            {panel && (
+              <dl className="mt-2 grid grid-cols-3 gap-4 text-sm" data-testid="event-panel">
+                <PanelStat label="Confirmados" value={panel.confirmed} />
+                <PanelStat label="Pendentes" value={panel.pending} />
+                <PanelStat label="Check-ins" value={panel.checkedIn} />
+                <PanelStat label="Vagas disponíveis" value={panel.availableSeats} />
+                <PanelStat label="Receita" value={`R$ ${(panel.revenueCents / 100).toFixed(2)}`} />
+                <PanelStat label="Estornados" value={panel.refunded} />
+              </dl>
+            )}
           </section>
         </div>
       </section>
     </main>
+  );
+}
+
+function PanelStat({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div>
+      <dt className="text-neutral-500">{label}</dt>
+      <dd className="text-lg font-semibold text-neutral-50">{value}</dd>
+    </div>
   );
 }

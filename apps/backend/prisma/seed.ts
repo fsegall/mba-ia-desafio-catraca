@@ -1,6 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type TicketStatus as PrismaTicketStatus } from "@prisma/client";
 import { User, type UserRole } from "@/domain/user/user.entity";
 import { Event, type EventStatus } from "@/domain/event/event.entity";
+import { TicketCode } from "@/domain/ticket/ticket-code.vo";
 import { BcryptPasswordHasher } from "@/infra/security/bcrypt-password-hasher";
 import { PrismaUserRepository } from "@/infra/persistence/prisma-user.repository";
 import { PrismaEventRepository } from "@/infra/persistence/prisma-event.repository";
@@ -137,6 +138,76 @@ async function seedPartnerFixtureEvents(prisma: PrismaClient, organizerId: strin
   }
 }
 
+// Fixture exigida pela Prerequisite "Persistent state" do contract.md de F08
+// (API-PANEL-01, API-PANEL-02): organizador A precisa ter um evento
+// publicado "E1" com lotação 10 e um ticket de cada status possível, com
+// preços pagos distintos e não-nulos (as duas confirmações em 1000/1500,
+// exatamente como o item API-PANEL-02 assume). checkedIn/cancelled/refunded
+// não têm ação de domínio alcançável dentro do fechamento de dependência de
+// F08 (F06/F07 estão fora) — são escritos direto via prisma, o mesmo "test
+// seam" já usado acima para o evento cancelado de F09.
+const PANEL_FIXTURE_EVENT_NAME = "F08 fixture — painel E1";
+
+type PanelTicketFixture = {
+  status: PrismaTicketStatus;
+  priceCentsPaid: number;
+  checkedIn: boolean;
+};
+
+const PANEL_TICKET_FIXTURES: PanelTicketFixture[] = [
+  { status: "pending", priceCentsPaid: 900, checkedIn: false },
+  { status: "confirmed", priceCentsPaid: 1000, checkedIn: false },
+  { status: "confirmed", priceCentsPaid: 1500, checkedIn: true },
+  { status: "declined", priceCentsPaid: 800, checkedIn: false },
+  { status: "cancelled", priceCentsPaid: 700, checkedIn: false },
+  { status: "refunded", priceCentsPaid: 600, checkedIn: false },
+];
+
+async function seedPanelFixture(prisma: PrismaClient, organizerId: string): Promise<void> {
+  const eventRepository = new PrismaEventRepository(prisma);
+
+  let event = await prisma.event.findFirst({ where: { organizerId, name: PANEL_FIXTURE_EVENT_NAME } });
+  if (!event) {
+    const created = Event.create({
+      organizerId,
+      name: PANEL_FIXTURE_EVENT_NAME,
+      startsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      venue: "Bar Fixture F08",
+      capacityTotal: 10,
+      priceCents: 5000,
+    });
+    created.publish();
+    await eventRepository.create(created);
+    event = await prisma.event.findUnique({ where: { id: created.id } });
+    console.log(`[seed] criado evento fixture F08 (${created.id})`);
+  } else {
+    console.log(`[seed] evento fixture F08 já existe, mantendo.`);
+  }
+  if (!event) throw new Error("[seed] F08 fixture event not found right after create");
+
+  const existingTicketCount = await prisma.ticket.count({ where: { eventId: event.id } });
+  if (existingTicketCount >= PANEL_TICKET_FIXTURES.length) {
+    console.log(`[seed] tickets fixture F08 já existem, mantendo.`);
+    return;
+  }
+
+  for (const fixture of PANEL_TICKET_FIXTURES) {
+    await prisma.ticket.create({
+      data: {
+        eventId: event.id,
+        participantId: null,
+        buyerEmail: "painel-fixture@example.com",
+        code: TicketCode.generate().value,
+        status: fixture.status,
+        priceCentsPaid: fixture.priceCentsPaid,
+        checkedIn: fixture.checkedIn,
+        checkedInAt: fixture.checkedIn ? new Date() : null,
+      },
+    });
+  }
+  console.log(`[seed] criados ${PANEL_TICKET_FIXTURES.length} tickets fixture F08 (${event.id})`);
+}
+
 async function main(): Promise<void> {
   const prisma = new PrismaClient();
   const userRepository = new PrismaUserRepository(prisma);
@@ -150,6 +221,7 @@ async function main(): Promise<void> {
     const organizerA = await userRepository.findByEmail(ORGANIZER_A_EMAIL);
     if (organizerA) {
       await seedPartnerFixtureEvents(prisma, organizerA.id);
+      await seedPanelFixture(prisma, organizerA.id);
     }
   } finally {
     await prisma.$disconnect();

@@ -7,21 +7,25 @@ import { EditEventHandler } from "./edit-event.handler";
 import { PublishEventHandler } from "./publish-event.handler";
 import { ListMyEventsHandler } from "./list-my-events.handler";
 import { GetEventHandler } from "./get-event.handler";
+import { GetEventPanelHandler } from "./get-event-panel.handler";
 import { CreateEventUseCase } from "@/usecase/event/create-event.usecase";
 import { EditEventUseCase } from "@/usecase/event/edit-event.usecase";
 import { PublishEventUseCase } from "@/usecase/event/publish-event.usecase";
 import { ListMyEventsUseCase } from "@/usecase/event/list-my-events.usecase";
 import { GetEventForOrganizerUseCase } from "@/usecase/event/get-event-for-organizer.usecase";
+import { GetEventPanelUseCase } from "@/usecase/event/get-event-panel.usecase";
 import { Event } from "@/domain/event/event.entity";
 import type { EventRepository } from "@/domain/event/event.repository";
 import type { EventOccupancyPort } from "@/domain/event/event-occupancy.gateway";
+import { Ticket } from "@/domain/ticket/ticket.entity";
+import type { TicketRepository } from "@/domain/ticket/ticket.repository";
 import type { PageInput, PageOutput } from "@/domain/_shared/pagination";
 import type { AuthenticatedUser } from "@/infra/http/types";
 
 const ORGANIZER_A: AuthenticatedUser = { id: "organizer-a", name: "A", email: "a@x.com", role: "organizer" };
 const ORGANIZER_B: AuthenticatedUser = { id: "organizer-b", name: "B", email: "b@x.com", role: "organizer" };
 
-function buildApp(eventRepository: EventRepository): FastifyInstance {
+function buildApp(eventRepository: EventRepository, ticketRepository: TicketRepository = new FakeTicketRepository([])): FastifyInstance {
   const occupancyGateway: EventOccupancyPort = { getOccupiedSeats: () => Promise.resolve(0) };
   const routes = eventRoutes({
     createEventHandler: new CreateEventHandler(new CreateEventUseCase(eventRepository)),
@@ -29,6 +33,7 @@ function buildApp(eventRepository: EventRepository): FastifyInstance {
     publishEventHandler: new PublishEventHandler(new PublishEventUseCase(eventRepository)),
     listMyEventsHandler: new ListMyEventsHandler(new ListMyEventsUseCase(eventRepository)),
     getEventHandler: new GetEventHandler(new GetEventForOrganizerUseCase(eventRepository)),
+    getEventPanelHandler: new GetEventPanelHandler(new GetEventPanelUseCase(eventRepository, ticketRepository)),
   });
 
   return buildFastifyServer({
@@ -139,6 +144,86 @@ describe("event routes — organizer scoping (R13)", () => {
   });
 });
 
+describe("GET /events/:id/panel (F08)", () => {
+  it("API-PANEL-01: returns the six counts for the owner, matching an independent count over the fixture", async () => {
+    const event = Event.create({
+      organizerId: ORGANIZER_A.id,
+      name: "Jazz no Porão",
+      startsAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      venue: "Bar X",
+      capacityTotal: 10,
+      priceCents: 10000,
+    });
+    event.publish();
+    const tickets = [
+      Ticket.restore(ticketFixture(event.id, { status: "pending" })),
+      Ticket.restore(ticketFixture(event.id, { status: "confirmed", checkedIn: false })),
+      Ticket.restore(ticketFixture(event.id, { status: "confirmed", checkedIn: true, checkedInAt: new Date() })),
+      Ticket.restore(ticketFixture(event.id, { status: "declined" })),
+      Ticket.restore(ticketFixture(event.id, { status: "cancelled" })),
+      Ticket.restore(ticketFixture(event.id, { status: "refunded" })),
+    ];
+    const app = buildApp(new FakeEventRepository([event]), new FakeTicketRepository(tickets));
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/events/${event.id}/panel`,
+      cookies: { catraca_session: "a" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      confirmed: 2,
+      pending: 1,
+      checkedIn: 1,
+      availableSeats: 7,
+      revenueCents: 2000,
+      refunded: 1,
+    });
+  });
+
+  it("returns 404 EVENT_NOT_FOUND when another organizer requests the panel directly", async () => {
+    const event = Event.create({
+      organizerId: ORGANIZER_A.id,
+      name: "Jazz no Porão",
+      startsAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      venue: "Bar X",
+      capacityTotal: 10,
+      priceCents: 10000,
+    });
+    event.publish();
+    const app = buildApp(new FakeEventRepository([event]));
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/events/${event.id}/panel`,
+      cookies: { catraca_session: "b" },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().code).toBe("EVENT_NOT_FOUND");
+  });
+});
+
+function ticketFixture(
+  eventId: string,
+  overrides: Partial<ReturnType<typeof Ticket.prototype.toSnapshot>>,
+): ReturnType<typeof Ticket.prototype.toSnapshot> {
+  return {
+    id: `ticket-${Math.random().toString(36).slice(2)}`,
+    eventId,
+    participantId: null,
+    buyerEmail: "buyer@example.com",
+    priceCentsPaid: 1000,
+    code: "ABCDEFGH",
+    status: "pending",
+    checkedIn: false,
+    checkedInAt: null,
+    createdAt: new Date(),
+    ...overrides,
+  };
+}
+
 class FakeEventRepository implements EventRepository {
   private readonly byId = new Map<string, Event>();
 
@@ -178,5 +263,38 @@ class FakeEventRepository implements EventRepository {
 
   listPublished(): Promise<Event[]> {
     return Promise.resolve([...this.byId.values()].filter((event) => event.status === "published"));
+  }
+}
+
+class FakeTicketRepository implements TicketRepository {
+  private readonly byId = new Map<string, Ticket>();
+
+  constructor(seed: Ticket[] = []) {
+    for (const ticket of seed) this.byId.set(ticket.id, ticket);
+  }
+
+  createIfCapacityAvailable(): Promise<Ticket | null> {
+    return Promise.resolve(null);
+  }
+
+  update(ticket: Ticket): Promise<void> {
+    this.byId.set(ticket.id, ticket);
+    return Promise.resolve();
+  }
+
+  findById(id: string): Promise<Ticket | null> {
+    return Promise.resolve(this.byId.get(id) ?? null);
+  }
+
+  findByCode(code: string): Promise<Ticket | null> {
+    return Promise.resolve([...this.byId.values()].find((ticket) => ticket.code === code) ?? null);
+  }
+
+  findByParticipant(participantId: string): Promise<Ticket[]> {
+    return Promise.resolve([...this.byId.values()].filter((ticket) => ticket.participantId === participantId));
+  }
+
+  listByEvent(eventId: string): Promise<Ticket[]> {
+    return Promise.resolve([...this.byId.values()].filter((ticket) => ticket.eventId === eventId));
   }
 }
