@@ -10,12 +10,17 @@ import { PrismaEventRepository } from "@/infra/persistence/prisma-event.reposito
 // e um participante, seed idempotente (roda de novo sem erro).
 // E-mail do participante fixado em "bob@example.com" porque o contract.md de
 // F01 usa esse valor como precondição literal de API-REGISTER-02/API-LOGIN-01/02.
+// bob@example.com segue sendo "participant A" nas Prerequisites de F05
+// (reaproveitado, não duplicado); "participant B" é novo abaixo — F05 é a
+// primeira feature que precisa de dois participantes distintos e seedados
+// (ver contract.md F05 § Prerequisites > Persistent state).
 const SEED_PASSWORD = "catraca123";
 
 const ACCOUNTS: Array<{ name: string; email: string; role: UserRole }> = [
   { name: "Organizador A", email: "organizador.a@catraca.dev", role: "organizer" },
   { name: "Organizador B", email: "organizador.b@catraca.dev", role: "organizer" },
   { name: "Bob (participante seed)", email: "bob@example.com", role: "participant" },
+  { name: "Participante B (seed)", email: "participante.b@catraca.dev", role: "participant" },
 ];
 
 const ORGANIZER_A_EMAIL = "organizador.a@catraca.dev";

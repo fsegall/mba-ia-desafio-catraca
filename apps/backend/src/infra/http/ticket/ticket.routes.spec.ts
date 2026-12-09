@@ -4,9 +4,11 @@ import { buildFastifyServer } from "@/infra/http/fastify-server";
 import { ticketRoutes } from "./ticket.routes";
 import { PurchaseTicketHandler } from "./purchase-ticket.handler";
 import { CheckInTicketHandler } from "./check-in-ticket.handler";
+import { ListMyTicketsHandler } from "./list-my-tickets.handler";
 import { PurchaseTicketUseCase } from "@/usecase/ticket/purchase-ticket.usecase";
 import { ResolveGatewayOutcomeUseCase } from "@/usecase/ticket/resolve-gateway-outcome.usecase";
 import { CheckInTicketUseCase } from "@/usecase/ticket/check-in-ticket.usecase";
+import { ListMyTicketsUseCase } from "@/usecase/ticket/list-my-tickets.usecase";
 import { Event } from "@/domain/event/event.entity";
 import type { EventRepository } from "@/domain/event/event.repository";
 import type { PageInput, PageOutput } from "@/domain/_shared/pagination";
@@ -17,9 +19,11 @@ import type { PaymentGateway } from "@/domain/ticket/payment-gateway.gateway";
 import type { AuthenticatedUser } from "@/infra/http/types";
 
 const PARTICIPANT: AuthenticatedUser = { id: "participant-1", name: "P", email: "p@x.com", role: "participant" };
+const PARTICIPANT_B: AuthenticatedUser = { id: "participant-2", name: "P2", email: "p2@x.com", role: "participant" };
 const ORGANIZER_A: AuthenticatedUser = { id: "organizer-a", name: "A", email: "a@x.com", role: "organizer" };
 const ORGANIZER_B: AuthenticatedUser = { id: "organizer-b", name: "B", email: "b@x.com", role: "organizer" };
 const VALID_CARD = "4000000000000001";
+const SLOW_CONFIRMED_CARD = "4000000000000003";
 
 function futureDate(daysFromNow: number): Date {
   return new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000);
@@ -59,6 +63,23 @@ function confirmedTicket(eventId: string): Ticket {
   return ticket;
 }
 
+// F05: builds a ticket for an arbitrary participant (or null, mimicking a
+// partner-API purchase per spec F05 Decisão 1), independent of the fixed
+// "participant-1" used by the F06 helpers above.
+function ticketFor(eventId: string, participantId: string | null): Ticket {
+  return Ticket.create({
+    eventId,
+    participantId,
+    buyerEmail: participantId ? null : "partner@parceiro.dev",
+    priceCentsPaid: 10000,
+    code: TicketCode.generate().value,
+  });
+}
+
+function sleepOneTick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 2));
+}
+
 function pendingTicket(eventId: string): Ticket {
   return Ticket.create({
     eventId,
@@ -76,9 +97,11 @@ function buildApp(events: Event[], capacityTotal: number): FastifyInstance {
   const resolveGatewayOutcome = new ResolveGatewayOutcomeUseCase(ticketRepository);
   const purchaseTicket = new PurchaseTicketUseCase(eventRepository, ticketRepository, gateway, resolveGatewayOutcome);
   const checkInTicket = new CheckInTicketUseCase(eventRepository, ticketRepository);
+  const listMyTickets = new ListMyTicketsUseCase(ticketRepository, eventRepository);
   const routes = ticketRoutes({
     purchaseTicketHandler: new PurchaseTicketHandler(purchaseTicket),
     checkInTicketHandler: new CheckInTicketHandler(checkInTicket),
+    listMyTicketsHandler: new ListMyTicketsHandler(listMyTickets),
   });
 
   return buildFastifyServer({
@@ -102,9 +125,11 @@ function buildCheckInApp(events: Event[], tickets: Ticket[]): { app: FastifyInst
     { scheduleResolution: () => {} },
     new ResolveGatewayOutcomeUseCase(ticketRepository),
   );
+  const listMyTickets = new ListMyTicketsUseCase(ticketRepository, eventRepository);
   const routes = ticketRoutes({
     purchaseTicketHandler: new PurchaseTicketHandler(purchaseTicket),
     checkInTicketHandler: new CheckInTicketHandler(checkInTicket),
+    listMyTicketsHandler: new ListMyTicketsHandler(listMyTickets),
   });
   const app = buildFastifyServer({
     logger: { level: "error" },
@@ -112,6 +137,46 @@ function buildCheckInApp(events: Event[], tickets: Ticket[]): { app: FastifyInst
     sessionCookieName: "catraca_session",
     resolveSessionUser: (token) =>
       Promise.resolve(token === "a" ? ORGANIZER_A : token === "b" ? ORGANIZER_B : null),
+  });
+  return { app, ticketRepository };
+}
+
+/**
+ * F05: same shape as `buildCheckInApp`, but resolves both PARTICIPANT and
+ * PARTICIPANT_B sessions (needed to exercise `GET /tickets/mine`'s
+ * cross-participant isolation — API-MINE-01/02) and uses a gateway that
+ * never resolves, mirroring F04's "slow card" window so a just-purchased
+ * ticket is observable as `pending` before any gateway outcome — see
+ * E2E-PENDING-VISIBILITY-01. CLAUDE.md "Frontend Tests" prefers an API-level
+ * check over a browser one whenever the criterion is verifiable without a
+ * browser; here the contract's own then-clause is an API call.
+ */
+function buildMyTicketsApp(
+  events: Event[],
+  tickets: Ticket[] = [],
+): { app: FastifyInstance; ticketRepository: FakeTicketRepository } {
+  const eventRepository = new FakeEventRepository(events);
+  const ticketRepository = new FakeTicketRepository(100, tickets);
+  const neverResolvingGateway: PaymentGateway = { scheduleResolution: () => {} };
+  const purchaseTicket = new PurchaseTicketUseCase(
+    eventRepository,
+    ticketRepository,
+    neverResolvingGateway,
+    new ResolveGatewayOutcomeUseCase(ticketRepository),
+  );
+  const checkInTicket = new CheckInTicketUseCase(eventRepository, ticketRepository);
+  const listMyTickets = new ListMyTicketsUseCase(ticketRepository, eventRepository);
+  const routes = ticketRoutes({
+    purchaseTicketHandler: new PurchaseTicketHandler(purchaseTicket),
+    checkInTicketHandler: new CheckInTicketHandler(checkInTicket),
+    listMyTicketsHandler: new ListMyTicketsHandler(listMyTickets),
+  });
+  const app = buildFastifyServer({
+    logger: { level: "error" },
+    routes,
+    sessionCookieName: "catraca_session",
+    resolveSessionUser: (token) =>
+      Promise.resolve(token === "participant" ? PARTICIPANT : token === "participant-b" ? PARTICIPANT_B : null),
   });
   return { app, ticketRepository };
 }
@@ -350,6 +415,86 @@ describe("POST /events/:id/checkin", () => {
   });
 });
 
+describe("GET /tickets/mine", () => {
+  it("API-MINE-01: a participant sees only their own tickets, newest purchase first", async () => {
+    const e1 = publishedEvent();
+    const e2 = publishedEvent();
+    const t1 = ticketFor(e1.id, PARTICIPANT.id);
+    await sleepOneTick();
+    const t2 = ticketFor(e2.id, PARTICIPANT.id);
+    const t3 = ticketFor(e2.id, PARTICIPANT_B.id);
+    const { app } = buildMyTicketsApp([e1, e2], [t1, t2, t3]);
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/tickets/mine",
+      cookies: { catraca_session: "participant" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    expect(body.tickets.map((ticket: { id: string }) => ticket.id)).toEqual([t2.id, t1.id]);
+    expect(body.tickets[0]).toMatchObject({
+      id: t2.id,
+      code: t2.code,
+      status: "pending",
+      event: { id: e2.id, name: e2.name, venue: e2.venue },
+    });
+    expect(body.tickets.some((ticket: { id: string }) => ticket.id === t3.id)).toBe(false);
+  });
+
+  it("API-MINE-02: a ticket with no participant (partner-API purchase) never appears", async () => {
+    const event = publishedEvent();
+    const own = ticketFor(event.id, PARTICIPANT.id);
+    const partnerTicket = ticketFor(event.id, null);
+    const { app } = buildMyTicketsApp([event], [own, partnerTicket]);
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/tickets/mine",
+      cookies: { catraca_session: "participant" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().tickets.map((ticket: { id: string }) => ticket.id)).toEqual([own.id]);
+  });
+
+  it("rejects an unauthenticated request (401)", async () => {
+    const { app } = buildMyTicketsApp([]);
+
+    const response = await app.inject({ method: "GET", url: "/tickets/mine" });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  // E2E-PENDING-VISIBILITY-01: F05 ← F04 — a just-purchased ticket (slow card,
+  // never resolved by the gateway fake within this test) is visible as
+  // "pending" the instant GET /tickets/mine is called, with no wait.
+  it("E2E-PENDING-VISIBILITY-01: a just-purchased ticket is visible as pending before the gateway resolves", async () => {
+    const event = publishedEvent({ capacityTotal: 5 });
+    const { app } = buildMyTicketsApp([event]);
+
+    const purchase = await app.inject({
+      method: "POST",
+      url: `/events/${event.id}/purchases`,
+      cookies: { catraca_session: "participant" },
+      payload: { cardNumber: SLOW_CONFIRMED_CARD },
+    });
+    expect(purchase.statusCode).toBe(202);
+    expect(purchase.json().ticket.status).toBe("pending");
+
+    const mine = await app.inject({
+      method: "GET",
+      url: "/tickets/mine",
+      cookies: { catraca_session: "participant" },
+    });
+
+    expect(mine.statusCode).toBe(200);
+    const tickets = mine.json().tickets as Array<{ id: string; status: string }>;
+    expect(tickets.find((ticket) => ticket.id === purchase.json().ticket.id)?.status).toBe("pending");
+  });
+});
+
 class FakeEventRepository implements EventRepository {
   private readonly byId = new Map<string, Event>();
 
@@ -427,7 +572,13 @@ class FakeTicketRepository implements TicketRepository {
   }
 
   findByParticipant(participantId: string): Promise<Ticket[]> {
-    return Promise.resolve([...this.byId.values()].filter((ticket) => ticket.participantId === participantId));
+    // Mirrors PrismaTicketRepository.findByParticipant's `orderBy: createdAt desc`
+    // (F05 API-MINE-01 relies on the repository doing this, not the use case).
+    return Promise.resolve(
+      [...this.byId.values()]
+        .filter((ticket) => ticket.participantId === participantId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+    );
   }
 
   listByEvent(eventId: string): Promise<Ticket[]> {

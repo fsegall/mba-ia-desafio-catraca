@@ -60,12 +60,12 @@
       "priority": 1,
       "wave": 4,
       "dependencies": ["F04"],
-      "status": "pending",
+      "status": "implemented",
       "cycles": 0,
       "failure_reason": null,
       "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-05T00:00:00Z",
+      "started_at": "2026-12-09T18:02:56Z",
+      "updated_at": "2026-12-09T18:33:07Z",
       "completed_at": null
     },
     "F06": {

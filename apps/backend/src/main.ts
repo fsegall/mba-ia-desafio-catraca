@@ -20,6 +20,7 @@ import { ResolveGatewayOutcomeUseCase } from "@/usecase/ticket/resolve-gateway-o
 import { StorefrontUseCase } from "@/usecase/storefront/storefront.usecase";
 import { StorefrontDetailUseCase } from "@/usecase/storefront/storefront-detail.usecase";
 import { CheckInTicketUseCase } from "@/usecase/ticket/check-in-ticket.usecase";
+import { ListMyTicketsUseCase } from "@/usecase/ticket/list-my-tickets.usecase";
 import { GetSellableEventsForPartnerUseCase } from "@/usecase/event/get-sellable-events-for-partner.usecase";
 import { GetTicketForPartnerUseCase } from "@/usecase/ticket/get-ticket-for-partner.usecase";
 import { PrismaDatabaseHealthGateway } from "@/infra/gateway/prisma-database-health.gateway";
@@ -48,6 +49,7 @@ import { PurchaseTicketHandler } from "@/infra/http/ticket/purchase-ticket.handl
 import { ListStorefrontEventsHandler } from "@/infra/http/public/list-storefront-events.handler";
 import { GetStorefrontEventHandler } from "@/infra/http/public/get-storefront-event.handler";
 import { CheckInTicketHandler } from "@/infra/http/ticket/check-in-ticket.handler";
+import { ListMyTicketsHandler } from "@/infra/http/ticket/list-my-tickets.handler";
 import { ListPartnerEventsHandler } from "@/infra/http/partner/list-partner-events.handler";
 import { PurchaseTicketForPartnerHandler } from "@/infra/http/partner/purchase-ticket-for-partner.handler";
 import { GetPartnerTicketHandler } from "@/infra/http/partner/get-partner-ticket.handler";
@@ -101,6 +103,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const storefront = new StorefrontUseCase(eventRepository, ticketRepository);
   const storefrontDetail = new StorefrontDetailUseCase(eventRepository, ticketRepository);
   const checkInTicket = new CheckInTicketUseCase(eventRepository, ticketRepository);
+  const listMyTickets = new ListMyTicketsUseCase(ticketRepository, eventRepository);
   const getSellableEventsForPartner = new GetSellableEventsForPartnerUseCase(eventRepository, eventOccupancyGateway);
   const getTicketForPartner = new GetTicketForPartnerUseCase(ticketRepository);
   const apiKeyGuard = new ApiKeyGuard(config.partnerApiKey);
@@ -125,6 +128,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const listStorefrontEventsHandler = new ListStorefrontEventsHandler(storefront);
   const getStorefrontEventHandler = new GetStorefrontEventHandler(storefrontDetail);
   const checkInTicketHandler = new CheckInTicketHandler(checkInTicket);
+  const listMyTicketsHandler = new ListMyTicketsHandler(listMyTickets);
   const listPartnerEventsHandler = new ListPartnerEventsHandler(apiKeyGuard, getSellableEventsForPartner);
   const purchaseTicketForPartnerHandler = new PurchaseTicketForPartnerHandler(apiKeyGuard, purchaseTicket);
   const getPartnerTicketHandler = new GetPartnerTicketHandler(apiKeyGuard, getTicketForPartner);
@@ -146,6 +150,7 @@ export function bootstrap(): Promise<FastifyInstance> {
     listStorefrontEventsHandler,
     getStorefrontEventHandler,
     checkInTicketHandler,
+    listMyTicketsHandler,
     listPartnerEventsHandler,
     purchaseTicketForPartnerHandler,
     getPartnerTicketHandler,
