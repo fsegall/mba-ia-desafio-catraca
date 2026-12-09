@@ -15,6 +15,14 @@ Catraca — venda de ingressos para eventos pequenos (shows em bar, workshops, m
 - Do not run app dev servers directly.
 - Before starting any task, init the Environment.
 
+### Known host quirks (this sandbox)
+
+Descobertos ao longo de várias rodadas de implementação/avaliação. Nenhum exige mudança de código do projeto em si (exceto o já corrigido), só atenção operacional:
+
+- **`npm --workspace <pkg> run <script>` falha com "not found"** neste host, porque o caminho do diretório do projeto contém `:` (ex. "08_Catraca: do brief..."). Workaround: de dentro do app (`apps/backend/` ou `apps/web/`), rode o binário direto via `node ../../node_modules/.bin/<bin>` (ex. `vitest run --passWithNoTests`, `tsc --noEmit`, `eslint .`). Mesmo princípio pra `prisma`, `tsx`, `next`.
+- **Este host não tem `postgresql-client` nativo** (`pg_isready`/`psql`/`createdb` não existem, sem apt/sudo). `./scripts/init.sh` já prioriza Docker Compose sobre `pg_isready` (fix de 2026-12-08) justamente por causa disso — shims desses binários, se alguém criar, podem confundir a detecção de modo "reuse" vs "docker".
+- **`docker-compose.yml` fixa a porta host em `5432:5432`, sem offset por branch** (diferente de `APP_BACKEND_PORT`/`APP_WEB_PORT`, que `scripts/resolve-env.sh` isola por hash do nome da branch). Rodar `./scripts/init.sh` em duas worktrees/branches em paralelo faz a segunda falhar por porta ocupada, porque cada worktree tenta subir seu próprio container Compose. Workaround quando isso acontecer: apontar `DATABASE_URL` direto pro Postgres que já está rodando (mantendo o nome do banco com sufixo de branch, mesmo princípio de isolamento por dados), em vez de tentar subir um container próprio. Não achamos necessário consertar isso no `docker-compose.yml`/`resolve-env.sh` até agora porque rodar múltiplas worktrees em paralelo é a exceção, não o fluxo padrão deste projeto.
+
 ## Backend
 
 - Before backend work, load/use the `clean-arch` skill (`.claude/skills/clean-arch/SKILL.md`).
