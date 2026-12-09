@@ -73,6 +73,7 @@ export class Event {
   }
 
   changeCapacity(newCapacityTotal: number, occupiedSeats: number): void {
+    this.ensureEditable();
     validateCapacity(newCapacityTotal);
     if (newCapacityTotal < occupiedSeats) {
       throw new UnprocessableEntityError(
@@ -84,6 +85,7 @@ export class Event {
   }
 
   changePrice(newPriceCents: number): void {
+    this.ensureEditable();
     validatePrice(newPriceCents);
     this.props = { ...this.props, priceCents: newPriceCents, updatedAt: new Date() };
   }
@@ -96,6 +98,38 @@ export class Event {
       );
     }
     this.props = { ...this.props, status: "published", updatedAt: new Date() };
+  }
+
+  /**
+   * Irreversível (R11): só a partir de `published`. `draft` e `cancelled`
+   * rejeitam com o mesmo código de transição inválida usado por `publish()`
+   * — consistente com o padrão de erro de transição de F02. A cascata sobre
+   * os tickets do evento é responsabilidade do caso de uso chamador
+   * (`CancelEventUseCase` → `CascadeTicketsUseCase`), não desta entidade.
+   */
+  cancel(): void {
+    if (this.props.status !== "published") {
+      throw new UnprocessableEntityError(
+        "INVALID_TRANSITION",
+        `cannot cancel an event from status "${this.props.status}"`,
+      );
+    }
+    this.props = { ...this.props, status: "cancelled", updatedAt: new Date() };
+  }
+
+  /**
+   * `updateDraftFields` já bloqueia campos de rascunho fora de `draft`
+   * (EVENT_IMMUTABLE_FIELD); esta guarda cobre o restante dos campos editáveis
+   * (`capacityTotal`, `priceCents`), que `published` ainda aceita mas
+   * `cancelled` não (R11 — "não pode ser editado").
+   */
+  private ensureEditable(): void {
+    if (this.props.status === "cancelled") {
+      throw new UnprocessableEntityError(
+        "EVENT_IMMUTABLE_FIELD",
+        `cannot edit a(n) "${this.props.status}" event`,
+      );
+    }
   }
 
   /**

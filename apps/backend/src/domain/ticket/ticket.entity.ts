@@ -75,6 +75,32 @@ export class Ticket {
     this.props = { ...this.props, status: "declined" };
   }
 
+  /**
+   * Metade "pending" da cascata de cancelamento de evento (F07, R11): a
+   * compra ainda não tinha desfecho do gateway, então vira `cancelled`
+   * diretamente — sem reembolso, pois nada foi "confirmado" a reembolsar.
+   */
+  cancel(): void {
+    this.ensurePending("cancel");
+    this.props = { ...this.props, status: "cancelled" };
+  }
+
+  /**
+   * Metade "confirmed" da cascata de cancelamento de evento (F07, R11): a
+   * compra já tinha sido confirmada pelo gateway, então o desfecho final é
+   * `refunded`, não `cancelled` — distinção que o painel do evento (F08)
+   * depende para não contar estorno como receita.
+   */
+  refund(): void {
+    if (this.props.status !== "confirmed") {
+      throw new UnprocessableEntityError(
+        "INVALID_TICKET_TRANSITION",
+        `cannot refund a ticket in status "${this.props.status}"`,
+      );
+    }
+    this.props = { ...this.props, status: "refunded" };
+  }
+
   private ensurePending(action: string): void {
     if (this.props.status !== "pending") {
       throw new UnprocessableEntityError(
