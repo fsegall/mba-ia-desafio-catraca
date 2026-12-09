@@ -14,6 +14,7 @@ import { EditEventUseCase } from "@/usecase/event/edit-event.usecase";
 import { PublishEventUseCase } from "@/usecase/event/publish-event.usecase";
 import { ListMyEventsUseCase } from "@/usecase/event/list-my-events.usecase";
 import { GetEventForOrganizerUseCase } from "@/usecase/event/get-event-for-organizer.usecase";
+import { GetEventPanelUseCase } from "@/usecase/event/get-event-panel.usecase";
 import { PurchaseTicketUseCase } from "@/usecase/ticket/purchase-ticket.usecase";
 import { ResolveGatewayOutcomeUseCase } from "@/usecase/ticket/resolve-gateway-outcome.usecase";
 import { StorefrontUseCase } from "@/usecase/storefront/storefront.usecase";
@@ -42,6 +43,7 @@ import { EditEventHandler } from "@/infra/http/event/edit-event.handler";
 import { PublishEventHandler } from "@/infra/http/event/publish-event.handler";
 import { ListMyEventsHandler } from "@/infra/http/event/list-my-events.handler";
 import { GetEventHandler } from "@/infra/http/event/get-event.handler";
+import { GetEventPanelHandler } from "@/infra/http/event/get-event-panel.handler";
 import { PurchaseTicketHandler } from "@/infra/http/ticket/purchase-ticket.handler";
 import { ListStorefrontEventsHandler } from "@/infra/http/public/list-storefront-events.handler";
 import { GetStorefrontEventHandler } from "@/infra/http/public/get-storefront-event.handler";
@@ -88,6 +90,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const publishEvent = new PublishEventUseCase(eventRepository);
   const listMyEvents = new ListMyEventsUseCase(eventRepository);
   const getEventForOrganizer = new GetEventForOrganizerUseCase(eventRepository);
+  const getEventPanel = new GetEventPanelUseCase(eventRepository, ticketRepository);
   const resolveGatewayOutcome = new ResolveGatewayOutcomeUseCase(ticketRepository);
   const purchaseTicket = new PurchaseTicketUseCase(
     eventRepository,
@@ -117,6 +120,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const publishEventHandler = new PublishEventHandler(publishEvent);
   const listMyEventsHandler = new ListMyEventsHandler(listMyEvents);
   const getEventHandler = new GetEventHandler(getEventForOrganizer);
+  const getEventPanelHandler = new GetEventPanelHandler(getEventPanel);
   const purchaseTicketHandler = new PurchaseTicketHandler(purchaseTicket);
   const listStorefrontEventsHandler = new ListStorefrontEventsHandler(storefront);
   const getStorefrontEventHandler = new GetStorefrontEventHandler(storefrontDetail);
@@ -137,6 +141,7 @@ export function bootstrap(): Promise<FastifyInstance> {
     publishEventHandler,
     listMyEventsHandler,
     getEventHandler,
+    getEventPanelHandler,
     purchaseTicketHandler,
     listStorefrontEventsHandler,
     getStorefrontEventHandler,
