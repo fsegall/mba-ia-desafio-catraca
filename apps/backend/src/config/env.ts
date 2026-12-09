@@ -19,6 +19,9 @@ const schema = z.object({
     (v) => (v === undefined || v === "" ? undefined : v),
     z.coerce.number().positive().optional(),
   ),
+  // Chave fixa de parceiro (F09) verificada no cabeçalho X-Api-Key das rotas
+  // /api/partner/*, antes de qualquer outra validação. Documentada no README.
+  partnerApiKey: z.string().min(1).default("catraca_partner_dev_key"),
 });
 
 const parsed = schema.safeParse({
@@ -29,6 +32,7 @@ const parsed = schema.safeParse({
   sessionCookieName: process.env["SESSION_COOKIE_NAME"],
   sessionTtlMs: process.env["SESSION_TTL_MS"],
   gatewayFastModeDivisor: process.env["GATEWAY_FAST_MODE"],
+  partnerApiKey: process.env["PARTNER_API_KEY"],
 });
 
 if (!parsed.success) {

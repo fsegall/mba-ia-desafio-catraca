@@ -4,6 +4,7 @@ import { authRoutes, type AuthHttpDeps } from "./auth/auth.routes";
 import { eventRoutes, type EventHttpDeps } from "./event/event.routes";
 import { ticketRoutes, type TicketHttpDeps } from "./ticket/ticket.routes";
 import { publicRoutes, type PublicHttpDeps } from "./public/public.routes";
+import { partnerRoutes, type PartnerHttpDeps } from "./partner/partner.routes";
 import type { HttpRoute } from "./types";
 
 export type HttpDeps = HelloHttpDeps &
@@ -11,7 +12,8 @@ export type HttpDeps = HelloHttpDeps &
   AuthHttpDeps &
   EventHttpDeps &
   TicketHttpDeps &
-  PublicHttpDeps;
+  PublicHttpDeps &
+  PartnerHttpDeps;
 
 export const buildHttpRoutes = (deps: HttpDeps): HttpRoute[] => [
   ...healthRoutes(deps),
@@ -20,4 +22,5 @@ export const buildHttpRoutes = (deps: HttpDeps): HttpRoute[] => [
   ...eventRoutes(deps),
   ...ticketRoutes(deps),
   ...publicRoutes(deps),
+  ...partnerRoutes(deps),
 ];

@@ -29,4 +29,11 @@ export type HttpRoute = {
   method: HttpMethod;
   path: string;
   handler: { handle(req: HttpRequest): Promise<HttpResponse> };
+  /**
+   * Opt-in: traduz um erro lançado pelo handler para um HttpResponse próprio,
+   * em vez do mapeamento genérico {code,message} de infra/http/error-handler.ts.
+   * Usado pela API de parceiros (F09), que tem um vocabulário de erro externo
+   * fixo ({ error: "<slug>" }) — ver toPartnerHttpResponse.
+   */
+  mapError?: (error: unknown) => HttpResponse;
 };

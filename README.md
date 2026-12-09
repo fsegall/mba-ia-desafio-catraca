@@ -44,3 +44,15 @@ After editing `apps/backend/prisma/schema.prisma`, create a migration with:
 
 When generated with Next.js, `./scripts/init.sh` starts both backend and web.
 The web app calls the backend server-side through `BACKEND_INTERNAL_URL`.
+
+## Partner API (F09)
+
+Three routes under `/api/partner/*` (`GET /events`, `POST /events/:id/purchases`,
+`GET /tickets/:id`), authenticated by a fixed key — not the cookie session used
+by the rest of the product. Send it as the `X-Api-Key` header.
+
+- Env var: `PARTNER_API_KEY` (see `apps/backend/.env.example`).
+- Default dev/test value: `catraca_partner_dev_key`.
+- IDs in responses use a readable prefix (`evt_`, `tkt_`) instead of the raw
+  internal id; the purchase route also accepts an event id with or without
+  the `evt_` prefix.

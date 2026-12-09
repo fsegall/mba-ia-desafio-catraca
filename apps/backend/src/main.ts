@@ -19,6 +19,8 @@ import { ResolveGatewayOutcomeUseCase } from "@/usecase/ticket/resolve-gateway-o
 import { StorefrontUseCase } from "@/usecase/storefront/storefront.usecase";
 import { StorefrontDetailUseCase } from "@/usecase/storefront/storefront-detail.usecase";
 import { CheckInTicketUseCase } from "@/usecase/ticket/check-in-ticket.usecase";
+import { GetSellableEventsForPartnerUseCase } from "@/usecase/event/get-sellable-events-for-partner.usecase";
+import { GetTicketForPartnerUseCase } from "@/usecase/ticket/get-ticket-for-partner.usecase";
 import { PrismaDatabaseHealthGateway } from "@/infra/gateway/prisma-database-health.gateway";
 import { PaymentGatewaySimulator } from "@/infra/gateway/payment-gateway.simulator";
 import { PrismaUserRepository } from "@/infra/persistence/prisma-user.repository";
@@ -28,6 +30,7 @@ import { PrismaTicketRepository } from "@/infra/persistence/prisma-ticket.reposi
 import { PrismaEventOccupancyAdapter } from "@/infra/persistence/prisma-event-occupancy.adapter";
 import { BcryptPasswordHasher } from "@/infra/security/bcrypt-password-hasher";
 import { RandomSessionTokenGenerator } from "@/infra/security/random-session-token.generator";
+import { ApiKeyGuard } from "@/infra/http/middleware/api-key.guard";
 import { GetHelloHandler } from "@/infra/http/hello/get-hello.handler";
 import { GetHealthHandler } from "@/infra/http/health/get-health.handler";
 import { RegisterHandler } from "@/infra/http/auth/register.handler";
@@ -43,6 +46,9 @@ import { PurchaseTicketHandler } from "@/infra/http/ticket/purchase-ticket.handl
 import { ListStorefrontEventsHandler } from "@/infra/http/public/list-storefront-events.handler";
 import { GetStorefrontEventHandler } from "@/infra/http/public/get-storefront-event.handler";
 import { CheckInTicketHandler } from "@/infra/http/ticket/check-in-ticket.handler";
+import { ListPartnerEventsHandler } from "@/infra/http/partner/list-partner-events.handler";
+import { PurchaseTicketForPartnerHandler } from "@/infra/http/partner/purchase-ticket-for-partner.handler";
+import { GetPartnerTicketHandler } from "@/infra/http/partner/get-partner-ticket.handler";
 import { buildHttpRoutes } from "@/infra/http/index";
 import { buildFastifyServer } from "@/infra/http/fastify-server";
 
@@ -92,6 +98,9 @@ export function bootstrap(): Promise<FastifyInstance> {
   const storefront = new StorefrontUseCase(eventRepository, ticketRepository);
   const storefrontDetail = new StorefrontDetailUseCase(eventRepository, ticketRepository);
   const checkInTicket = new CheckInTicketUseCase(eventRepository, ticketRepository);
+  const getSellableEventsForPartner = new GetSellableEventsForPartnerUseCase(eventRepository, eventOccupancyGateway);
+  const getTicketForPartner = new GetTicketForPartnerUseCase(ticketRepository);
+  const apiKeyGuard = new ApiKeyGuard(config.partnerApiKey);
 
   const getHelloHandler = new GetHelloHandler(getHello);
   const getHealthHandler = new GetHealthHandler(getHealth);
@@ -112,6 +121,9 @@ export function bootstrap(): Promise<FastifyInstance> {
   const listStorefrontEventsHandler = new ListStorefrontEventsHandler(storefront);
   const getStorefrontEventHandler = new GetStorefrontEventHandler(storefrontDetail);
   const checkInTicketHandler = new CheckInTicketHandler(checkInTicket);
+  const listPartnerEventsHandler = new ListPartnerEventsHandler(apiKeyGuard, getSellableEventsForPartner);
+  const purchaseTicketForPartnerHandler = new PurchaseTicketForPartnerHandler(apiKeyGuard, purchaseTicket);
+  const getPartnerTicketHandler = new GetPartnerTicketHandler(apiKeyGuard, getTicketForPartner);
 
   const routes = buildHttpRoutes({
     getHelloHandler,
@@ -129,6 +141,9 @@ export function bootstrap(): Promise<FastifyInstance> {
     listStorefrontEventsHandler,
     getStorefrontEventHandler,
     checkInTicketHandler,
+    listPartnerEventsHandler,
+    purchaseTicketForPartnerHandler,
+    getPartnerTicketHandler,
   });
   const app = buildFastifyServer({
     routes,
