@@ -99,13 +99,13 @@
       "priority": 1,
       "wave": 4,
       "dependencies": ["F02", "F04"],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F08-painel-do-evento/eval-report-2026-12-09T19-19-45Z.md",
       "started_at": "2026-12-09T16:03:33Z",
-      "updated_at": "2026-12-09T18:46:03Z",
-      "completed_at": null
+      "updated_at": "2026-12-09T19:19:45Z",
+      "completed_at": "2026-12-09T19:19:45Z"
     },
     "F09": {
       "name": "API de Parceiros",
