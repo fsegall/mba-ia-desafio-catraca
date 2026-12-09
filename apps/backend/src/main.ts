@@ -12,10 +12,12 @@ import { GetCurrentUserUseCase } from "@/usecase/auth/get-current-user.usecase";
 import { CreateEventUseCase } from "@/usecase/event/create-event.usecase";
 import { EditEventUseCase } from "@/usecase/event/edit-event.usecase";
 import { PublishEventUseCase } from "@/usecase/event/publish-event.usecase";
+import { CancelEventUseCase } from "@/usecase/event/cancel-event.usecase";
 import { ListMyEventsUseCase } from "@/usecase/event/list-my-events.usecase";
 import { GetEventForOrganizerUseCase } from "@/usecase/event/get-event-for-organizer.usecase";
 import { PurchaseTicketUseCase } from "@/usecase/ticket/purchase-ticket.usecase";
 import { ResolveGatewayOutcomeUseCase } from "@/usecase/ticket/resolve-gateway-outcome.usecase";
+import { CascadeTicketsUseCase } from "@/usecase/ticket/cascade-tickets.usecase";
 import { StorefrontUseCase } from "@/usecase/storefront/storefront.usecase";
 import { StorefrontDetailUseCase } from "@/usecase/storefront/storefront-detail.usecase";
 import { CheckInTicketUseCase } from "@/usecase/ticket/check-in-ticket.usecase";
@@ -40,6 +42,7 @@ import { GetMeHandler } from "@/infra/http/auth/get-me.handler";
 import { CreateEventHandler } from "@/infra/http/event/create-event.handler";
 import { EditEventHandler } from "@/infra/http/event/edit-event.handler";
 import { PublishEventHandler } from "@/infra/http/event/publish-event.handler";
+import { CancelEventHandler } from "@/infra/http/event/cancel-event.handler";
 import { ListMyEventsHandler } from "@/infra/http/event/list-my-events.handler";
 import { GetEventHandler } from "@/infra/http/event/get-event.handler";
 import { PurchaseTicketHandler } from "@/infra/http/ticket/purchase-ticket.handler";
@@ -86,6 +89,8 @@ export function bootstrap(): Promise<FastifyInstance> {
   const createEvent = new CreateEventUseCase(eventRepository);
   const editEvent = new EditEventUseCase(eventRepository, eventOccupancyGateway);
   const publishEvent = new PublishEventUseCase(eventRepository);
+  const cascadeTickets = new CascadeTicketsUseCase(ticketRepository);
+  const cancelEvent = new CancelEventUseCase(eventRepository, cascadeTickets);
   const listMyEvents = new ListMyEventsUseCase(eventRepository);
   const getEventForOrganizer = new GetEventForOrganizerUseCase(eventRepository);
   const resolveGatewayOutcome = new ResolveGatewayOutcomeUseCase(ticketRepository);
@@ -115,6 +120,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const createEventHandler = new CreateEventHandler(createEvent);
   const editEventHandler = new EditEventHandler(editEvent);
   const publishEventHandler = new PublishEventHandler(publishEvent);
+  const cancelEventHandler = new CancelEventHandler(cancelEvent);
   const listMyEventsHandler = new ListMyEventsHandler(listMyEvents);
   const getEventHandler = new GetEventHandler(getEventForOrganizer);
   const purchaseTicketHandler = new PurchaseTicketHandler(purchaseTicket);
@@ -135,6 +141,7 @@ export function bootstrap(): Promise<FastifyInstance> {
     createEventHandler,
     editEventHandler,
     publishEventHandler,
+    cancelEventHandler,
     listMyEventsHandler,
     getEventHandler,
     purchaseTicketHandler,

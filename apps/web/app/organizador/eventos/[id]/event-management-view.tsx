@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  cancelEvent,
   checkInTicket,
   editEvent,
   EventApiError,
@@ -68,6 +69,24 @@ export function EventManagementView({ eventId }: { eventId: string }) {
     }
   }
 
+  async function handleCancel() {
+    if (!event) return;
+    const confirmed = window.confirm(
+      `Cancelar o evento "${event.name}"? Essa ação é irreversível: ingressos confirmados serão estornados, pendentes serão cancelados, e o evento não poderá mais ser editado ou republicado.`,
+    );
+    if (!confirmed) return;
+    setActionError(null);
+    setSubmitting(true);
+    try {
+      const updated = await cancelEvent(event.id);
+      setEvent(updated);
+    } catch (cause) {
+      setActionError(cause instanceof EventApiError ? cause.message : "Não foi possível cancelar.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleCheckIn(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (!event) return;
@@ -129,6 +148,7 @@ export function EventManagementView({ eventId }: { eventId: string }) {
             min={1}
             step={1}
             defaultValue={event.capacityTotal}
+            disabled={event.status === "cancelled"}
           />
 
           <FormField
@@ -139,6 +159,7 @@ export function EventManagementView({ eventId }: { eventId: string }) {
             min={0.01}
             step={0.01}
             defaultValue={(event.priceCents / 100).toFixed(2)}
+            disabled={event.status === "cancelled"}
           />
 
           {actionError && (
@@ -150,7 +171,7 @@ export function EventManagementView({ eventId }: { eventId: string }) {
           <div className="flex gap-3">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || event.status === "cancelled"}
               className="rounded bg-emerald-400 px-4 py-2 font-medium text-neutral-950 disabled:opacity-50"
             >
               Salvar
@@ -198,7 +219,24 @@ export function EventManagementView({ eventId }: { eventId: string }) {
           </section>
           <section>
             <h2 className="text-lg font-medium text-neutral-300">Cancelamento</h2>
-            <p className="text-sm text-neutral-500">Disponível quando a feature de cancelamento for entregue.</p>
+            {event.status === "cancelled" ? (
+              <p className="mt-2 text-sm text-neutral-500">Este evento foi cancelado.</p>
+            ) : (
+              <>
+                <p className="mt-2 text-sm text-neutral-500">
+                  Ação irreversível: o evento sai da vitrine e da API de parceiros, ingressos confirmados são
+                  estornados e pendentes são cancelados.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  disabled={submitting || event.status !== "published"}
+                  className="mt-2 rounded border border-red-400 px-4 py-2 font-medium text-red-300 disabled:opacity-50"
+                >
+                  Cancelar evento
+                </button>
+              </>
+            )}
           </section>
           <section>
             <h2 className="text-lg font-medium text-neutral-300">Painel</h2>
