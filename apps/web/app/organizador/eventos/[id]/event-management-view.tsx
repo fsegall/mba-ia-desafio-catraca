@@ -1,14 +1,33 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { editEvent, EventApiError, getEvent, publishEvent, type EventDetail } from "@/lib/events";
+import {
+  checkInTicket,
+  editEvent,
+  EventApiError,
+  getEvent,
+  publishEvent,
+  type CheckInResult,
+  type EventDetail,
+} from "@/lib/events";
 import { FormField } from "@/components/form-field";
+
+const CHECK_IN_MESSAGES: Record<CheckInResult, string> = {
+  invalid: "Ingresso inválido para este evento.",
+  event_cancelled: "Evento cancelado.",
+  not_confirmed: "Ingresso não confirmado.",
+  already_used: "Ingresso já utilizado.",
+  checked_in: "Entrada liberada.",
+};
 
 export function EventManagementView({ eventId }: { eventId: string }) {
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(null);
+  const [checkInError, setCheckInError] = useState<string | null>(null);
+  const [checkInSubmitting, setCheckInSubmitting] = useState(false);
 
   useEffect(() => {
     getEvent(eventId)
@@ -46,6 +65,24 @@ export function EventManagementView({ eventId }: { eventId: string }) {
       setActionError(cause instanceof EventApiError ? cause.message : "Não foi possível publicar.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleCheckIn(formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    if (!event) return;
+    setCheckInError(null);
+    setCheckInSubmitting(true);
+    const form = new FormData(formEvent.currentTarget);
+    const code = String(form.get("code") ?? "");
+    try {
+      const result = await checkInTicket(event.id, code);
+      setCheckInResult(result);
+    } catch (cause) {
+      setCheckInResult(null);
+      setCheckInError(cause instanceof EventApiError ? cause.message : "Não foi possível verificar o código.");
+    } finally {
+      setCheckInSubmitting(false);
     }
   }
 
@@ -135,7 +172,29 @@ export function EventManagementView({ eventId }: { eventId: string }) {
         <div className="mt-6 flex flex-col gap-4 border-t border-neutral-800 pt-6">
           <section>
             <h2 className="text-lg font-medium text-neutral-300">Check-in</h2>
-            <p className="text-sm text-neutral-500">Disponível quando a feature de check-in for entregue.</p>
+            <form onSubmit={handleCheckIn} className="mt-2 flex items-end gap-3">
+              <FormField label="Código do ingresso" name="code" required autoComplete="off" />
+              <button
+                type="submit"
+                disabled={checkInSubmitting}
+                className="rounded bg-emerald-400 px-4 py-2 font-medium text-neutral-950 disabled:opacity-50"
+              >
+                Verificar
+              </button>
+            </form>
+            {checkInError && (
+              <p role="alert" className="mt-2 text-sm text-red-400">
+                {checkInError}
+              </p>
+            )}
+            {checkInResult && (
+              <p
+                role="status"
+                className={`mt-2 text-sm ${checkInResult === "checked_in" ? "text-emerald-400" : "text-red-400"}`}
+              >
+                {CHECK_IN_MESSAGES[checkInResult]}
+              </p>
+            )}
           </section>
           <section>
             <h2 className="text-lg font-medium text-neutral-300">Cancelamento</h2>

@@ -16,6 +16,7 @@ import { ListMyEventsUseCase } from "@/usecase/event/list-my-events.usecase";
 import { GetEventForOrganizerUseCase } from "@/usecase/event/get-event-for-organizer.usecase";
 import { PurchaseTicketUseCase } from "@/usecase/ticket/purchase-ticket.usecase";
 import { ResolveGatewayOutcomeUseCase } from "@/usecase/ticket/resolve-gateway-outcome.usecase";
+import { CheckInTicketUseCase } from "@/usecase/ticket/check-in-ticket.usecase";
 import { PrismaDatabaseHealthGateway } from "@/infra/gateway/prisma-database-health.gateway";
 import { PaymentGatewaySimulator } from "@/infra/gateway/payment-gateway.simulator";
 import { PrismaUserRepository } from "@/infra/persistence/prisma-user.repository";
@@ -37,6 +38,7 @@ import { PublishEventHandler } from "@/infra/http/event/publish-event.handler";
 import { ListMyEventsHandler } from "@/infra/http/event/list-my-events.handler";
 import { GetEventHandler } from "@/infra/http/event/get-event.handler";
 import { PurchaseTicketHandler } from "@/infra/http/ticket/purchase-ticket.handler";
+import { CheckInTicketHandler } from "@/infra/http/ticket/check-in-ticket.handler";
 import { buildHttpRoutes } from "@/infra/http/index";
 import { buildFastifyServer } from "@/infra/http/fastify-server";
 
@@ -83,6 +85,7 @@ export function bootstrap(): Promise<FastifyInstance> {
     paymentGateway,
     resolveGatewayOutcome,
   );
+  const checkInTicket = new CheckInTicketUseCase(eventRepository, ticketRepository);
 
   const getHelloHandler = new GetHelloHandler(getHello);
   const getHealthHandler = new GetHealthHandler(getHealth);
@@ -100,6 +103,7 @@ export function bootstrap(): Promise<FastifyInstance> {
   const listMyEventsHandler = new ListMyEventsHandler(listMyEvents);
   const getEventHandler = new GetEventHandler(getEventForOrganizer);
   const purchaseTicketHandler = new PurchaseTicketHandler(purchaseTicket);
+  const checkInTicketHandler = new CheckInTicketHandler(checkInTicket);
 
   const routes = buildHttpRoutes({
     getHelloHandler,
@@ -114,6 +118,7 @@ export function bootstrap(): Promise<FastifyInstance> {
     listMyEventsHandler,
     getEventHandler,
     purchaseTicketHandler,
+    checkInTicketHandler,
   });
   const app = buildFastifyServer({
     routes,
