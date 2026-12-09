@@ -6,7 +6,7 @@ import Fastify, {
 import cors from "@fastify/cors";
 import { toHttpResponse } from "./error-handler";
 import { parseCookie } from "./cookies";
-import type { AuthenticatedUser, HttpMethod, HttpRequest, HttpRoute } from "./types";
+import type { AuthenticatedUser, HttpMethod, HttpRequest, HttpResponse, HttpRoute } from "./types";
 
 export type ResolveSessionUser = (token: string) => Promise<AuthenticatedUser | null>;
 
@@ -59,7 +59,24 @@ async function handleRoute(
   input: BuildFastifyServerInput,
 ): Promise<unknown> {
   const httpRequest = await toHttpRequest(route.method, request, input);
-  const response = await route.handler.handle(httpRequest);
+
+  if (!route.mapError) {
+    const response = await route.handler.handle(httpRequest);
+    return sendResponse(reply, response);
+  }
+
+  try {
+    const response = await route.handler.handle(httpRequest);
+    return sendResponse(reply, response);
+  } catch (error) {
+    // Rota com vocabulário de erro próprio (ex.: API de parceiros, F09) —
+    // traduz aqui em vez de deixar o setErrorHandler global aplicar o
+    // mapeamento {code,message} genérico. Ver HttpRoute.mapError.
+    return sendResponse(reply, route.mapError(error));
+  }
+}
+
+function sendResponse(reply: FastifyReply, response: HttpResponse): unknown {
   void reply.status(response.status);
   setHeaders(reply, response.headers);
   return response.body ?? null;
