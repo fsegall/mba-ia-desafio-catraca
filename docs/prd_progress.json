@@ -112,13 +112,13 @@
       "priority": 1,
       "wave": 4,
       "dependencies": ["F02", "F04"],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F09-api-de-parceiros/eval-report-2026-12-09T13-01-37Z.md",
       "started_at": "2026-12-08T22:00:00Z",
-      "updated_at": "2026-12-08T22:55:00Z",
-      "completed_at": null
+      "updated_at": "2026-12-09T13:01:37Z",
+      "completed_at": "2026-12-09T13:01:37Z"
     }
   }
 }
