@@ -5,32 +5,39 @@ import { eventRoutes } from "./event.routes";
 import { CreateEventHandler } from "./create-event.handler";
 import { EditEventHandler } from "./edit-event.handler";
 import { PublishEventHandler } from "./publish-event.handler";
+import { CancelEventHandler } from "./cancel-event.handler";
 import { ListMyEventsHandler } from "./list-my-events.handler";
 import { GetEventHandler } from "./get-event.handler";
 import { GetEventPanelHandler } from "./get-event-panel.handler";
 import { CreateEventUseCase } from "@/usecase/event/create-event.usecase";
 import { EditEventUseCase } from "@/usecase/event/edit-event.usecase";
 import { PublishEventUseCase } from "@/usecase/event/publish-event.usecase";
+import { CancelEventUseCase } from "@/usecase/event/cancel-event.usecase";
 import { ListMyEventsUseCase } from "@/usecase/event/list-my-events.usecase";
 import { GetEventForOrganizerUseCase } from "@/usecase/event/get-event-for-organizer.usecase";
 import { GetEventPanelUseCase } from "@/usecase/event/get-event-panel.usecase";
+import { CascadeTicketsUseCase } from "@/usecase/ticket/cascade-tickets.usecase";
 import { Event } from "@/domain/event/event.entity";
 import type { EventRepository } from "@/domain/event/event.repository";
 import type { EventOccupancyPort } from "@/domain/event/event-occupancy.gateway";
 import { Ticket } from "@/domain/ticket/ticket.entity";
-import type { TicketRepository } from "@/domain/ticket/ticket.repository";
+import { TicketCode } from "@/domain/ticket/ticket-code.vo";
+import type { CreateTicketIfCapacityAvailableInput, TicketRepository } from "@/domain/ticket/ticket.repository";
 import type { PageInput, PageOutput } from "@/domain/_shared/pagination";
 import type { AuthenticatedUser } from "@/infra/http/types";
 
 const ORGANIZER_A: AuthenticatedUser = { id: "organizer-a", name: "A", email: "a@x.com", role: "organizer" };
 const ORGANIZER_B: AuthenticatedUser = { id: "organizer-b", name: "B", email: "b@x.com", role: "organizer" };
 
-function buildApp(eventRepository: EventRepository, ticketRepository: TicketRepository = new FakeTicketRepository([])): FastifyInstance {
+function buildApp(eventRepository: EventRepository, ticketRepository: TicketRepository = new FakeTicketRepository()): FastifyInstance {
   const occupancyGateway: EventOccupancyPort = { getOccupiedSeats: () => Promise.resolve(0) };
   const routes = eventRoutes({
     createEventHandler: new CreateEventHandler(new CreateEventUseCase(eventRepository)),
     editEventHandler: new EditEventHandler(new EditEventUseCase(eventRepository, occupancyGateway)),
     publishEventHandler: new PublishEventHandler(new PublishEventUseCase(eventRepository)),
+    cancelEventHandler: new CancelEventHandler(
+      new CancelEventUseCase(eventRepository, new CascadeTicketsUseCase(ticketRepository)),
+    ),
     listMyEventsHandler: new ListMyEventsHandler(new ListMyEventsUseCase(eventRepository)),
     getEventHandler: new GetEventHandler(new GetEventForOrganizerUseCase(eventRepository)),
     getEventPanelHandler: new GetEventPanelHandler(new GetEventPanelUseCase(eventRepository, ticketRepository)),
@@ -205,6 +212,140 @@ describe("GET /events/:id/panel (F08)", () => {
   });
 });
 
+function publishedEvent(overrides: Partial<Parameters<typeof Event.create>[0]> = {}): Event {
+  const event = Event.create({
+    organizerId: ORGANIZER_A.id,
+    name: "Jazz no Porão",
+    startsAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+    venue: "Bar X",
+    capacityTotal: 2,
+    priceCents: 10000,
+    ...overrides,
+  });
+  event.publish();
+  return event;
+}
+
+describe("POST /events/:id/cancel (F07, R11)", () => {
+  it("API-CANCEL-01: cancels a published event and blocks further edit/publish", async () => {
+    const event = publishedEvent();
+    const app = buildApp(new FakeEventRepository([event]));
+
+    const cancelled = await app.inject({
+      method: "POST",
+      url: `/events/${event.id}/cancel`,
+      cookies: { catraca_session: "a" },
+    });
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.json().event.status).toBe("cancelled");
+
+    const edited = await app.inject({
+      method: "PATCH",
+      url: `/events/${event.id}`,
+      cookies: { catraca_session: "a" },
+      payload: { capacityTotal: 5 },
+    });
+    expect(edited.statusCode).toBe(422);
+
+    const republished = await app.inject({
+      method: "POST",
+      url: `/events/${event.id}/publish`,
+      cookies: { catraca_session: "a" },
+    });
+    expect(republished.statusCode).toBe(422);
+    expect(republished.json().code).toBe("INVALID_TRANSITION");
+  });
+
+  it("API-CANCEL-02/03: cascades confirmed/pending tickets and leaves final-state tickets untouched", async () => {
+    const event = publishedEvent();
+    const confirmed = confirmedTicketFor(event.id);
+    const pending = pendingTicketFor(event.id);
+    const declined = pendingTicketFor(event.id);
+    declined.decline();
+    const ticketRepository = new FakeTicketRepository([confirmed, pending, declined]);
+    const app = buildApp(new FakeEventRepository([event]), ticketRepository);
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/events/${event.id}/cancel`,
+      cookies: { catraca_session: "a" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect((await ticketRepository.findById(confirmed.id))?.status).toBe("refunded");
+    expect((await ticketRepository.findById(pending.id))?.status).toBe("cancelled");
+    expect((await ticketRepository.findById(declined.id))?.status).toBe("declined");
+  });
+
+  it("API-CANCEL-05: rejects cancelling a draft event", async () => {
+    const draft = Event.create({
+      organizerId: ORGANIZER_A.id,
+      name: "Ainda rascunho",
+      startsAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      venue: "Bar X",
+      capacityTotal: 2,
+      priceCents: 10000,
+    });
+    const eventRepository = new FakeEventRepository([draft]);
+    const app = buildApp(eventRepository);
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/events/${draft.id}/cancel`,
+      cookies: { catraca_session: "a" },
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json().code).toBe("INVALID_TRANSITION");
+    expect((await eventRepository.findById(draft.id))?.status).toBe("draft");
+  });
+
+  it("API-CANCEL-05: rejects cancelling an already-cancelled event", async () => {
+    const event = publishedEvent();
+    const eventRepository = new FakeEventRepository([event]);
+    const app = buildApp(eventRepository);
+
+    const first = await app.inject({
+      method: "POST",
+      url: `/events/${event.id}/cancel`,
+      cookies: { catraca_session: "a" },
+    });
+    expect(first.statusCode).toBe(200);
+
+    const second = await app.inject({
+      method: "POST",
+      url: `/events/${event.id}/cancel`,
+      cookies: { catraca_session: "a" },
+    });
+
+    expect(second.statusCode).toBe(422);
+    expect(second.json().code).toBe("INVALID_TRANSITION");
+  });
+
+  it("returns 404 EVENT_NOT_FOUND when another organizer attempts the cancellation", async () => {
+    const event = publishedEvent();
+    const app = buildApp(new FakeEventRepository([event]));
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/events/${event.id}/cancel`,
+      cookies: { catraca_session: "b" },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().code).toBe("EVENT_NOT_FOUND");
+  });
+
+  it("rejects an unauthenticated cancellation attempt (401)", async () => {
+    const event = publishedEvent();
+    const app = buildApp(new FakeEventRepository([event]));
+
+    const response = await app.inject({ method: "POST", url: `/events/${event.id}/cancel` });
+
+    expect(response.statusCode).toBe(401);
+  });
+});
+
 function ticketFixture(
   eventId: string,
   overrides: Partial<ReturnType<typeof Ticket.prototype.toSnapshot>>,
@@ -222,6 +363,22 @@ function ticketFixture(
     createdAt: new Date(),
     ...overrides,
   };
+}
+
+function confirmedTicketFor(eventId: string): Ticket {
+  const ticket = pendingTicketFor(eventId);
+  ticket.confirm();
+  return ticket;
+}
+
+function pendingTicketFor(eventId: string): Ticket {
+  return Ticket.create({
+    eventId,
+    participantId: "participant-1",
+    buyerEmail: null,
+    priceCentsPaid: 10000,
+    code: TicketCode.generate().value,
+  });
 }
 
 class FakeEventRepository implements EventRepository {
@@ -273,8 +430,10 @@ class FakeTicketRepository implements TicketRepository {
     for (const ticket of seed) this.byId.set(ticket.id, ticket);
   }
 
-  createIfCapacityAvailable(): Promise<Ticket | null> {
-    return Promise.resolve(null);
+  createIfCapacityAvailable(input: CreateTicketIfCapacityAvailableInput): Promise<Ticket | null> {
+    const ticket = Ticket.create({ ...input, code: TicketCode.generate().value });
+    this.byId.set(ticket.id, ticket);
+    return Promise.resolve(ticket);
   }
 
   update(ticket: Ticket): Promise<void> {

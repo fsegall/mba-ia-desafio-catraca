@@ -27,9 +27,11 @@ const ORGANIZER_A_EMAIL = "organizador.a@catraca.dev";
 
 // Fixtures do contract.md de F03 (Prerequisites > Persistent state): organizador
 // A precisa ter um evento publicado, um rascunho e um cancelado. IDs fixos
-// (não randômicos) pra o seed ser idempotente sem precisar de busca por nome.
-// O cancelado usa Event.restore() como "test seam" — F07 (cancelamento) ainda
-// não existe, então não há ação de domínio real pra chegar nesse status.
+// (não randômicos) pra o seed ser idempotente sem precisar de busca por nome —
+// por isso os três usam Event.restore() (inclusive o cancelado, via Event.cancel()
+// não seria possível manter o ID fixo, já que Event.create() sempre gera um
+// UUID novo): não é mais um test seam por F07 estar ausente (F07 já existe),
+// é a única forma de fixar o ID.
 const EVENT_FIXTURES: Array<{ id: string; name: string; status: EventStatus }> = [
   { id: "evt_seed_published", name: "Vitrine seed — publicado", status: "published" },
   { id: "evt_seed_draft", name: "Vitrine seed — rascunho", status: "draft" },
@@ -130,15 +132,11 @@ async function seedPartnerFixtureEvents(prisma: PrismaClient, organizerId: strin
       priceCents: fixture.priceCents,
     });
     if (fixture.publish) event.publish();
+    // F07 (Cancelamento de Evento) já existe: usa a ação real de domínio em
+    // vez do antigo test seam (prisma.event.update direto). Este fixture não
+    // tem ingresso, então a cascata de tickets de F07 não se aplica aqui.
+    if (fixture.cancel) event.cancel();
     await eventRepository.create(event);
-
-    if (fixture.cancel) {
-      // F07 (Cancelamento de Evento) ainda não existe nesta branch — não há
-      // Event.cancel() no domínio ainda. Este fixture só precisa do status
-      // final "cancelled" para a Prerequisite de F09 (API-LIST-01); como o
-      // evento não tem ingresso, a cascata de F07 não se aplica aqui.
-      await prisma.event.update({ where: { id: event.id }, data: { status: "cancelled" } });
-    }
     console.log(`[seed] criado evento fixture ${fixture.handle} (${event.id})`);
   }
 }
