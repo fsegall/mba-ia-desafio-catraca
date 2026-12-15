@@ -23,20 +23,27 @@ require_startup_commands() {
     for command_name in awk lsof node npm ps sed; do
         require_command "$command_name"
     done
-    if [ "$HAS_DB" = "true" ]; then require_command pg_isready; fi
+    # Postgres client binaries (pg_isready/psql/createdb) are NOT required here: the
+    # primary path (Docker Compose) runs them inside the postgres container via
+    # `docker compose exec`, not on the host. Host binaries are only probed lazily,
+    # inside the reuse/brew fallback paths below, for hosts without Docker running.
 }
 
 ensure_postgres() {
     [ "$HAS_DB" = "true" ] || return 0
-    if pg_isready -h 127.0.0.1 -p "$APP_PG_PORT" > /dev/null 2>&1; then
-        APP_PG_MODE="reuse"
-        log "PostgreSQL already running on :${APP_PG_PORT}."
-        return 0
-    fi
+    # Docker Compose first: it's this project's own Postgres, with known
+    # credentials (postgres:postgres) and a fixed port. Checking pg_isready
+    # before this risks "reuse" mode against a Postgres that only looks
+    # reachable but doesn't accept the passwordless connection "reuse" assumes.
     if [ -f "$PROJECT_DIR/docker-compose.yml" ] && command -v docker > /dev/null 2>&1 && docker info > /dev/null 2>&1; then
         docker compose -f "$PROJECT_DIR/docker-compose.yml" up -d postgres
         APP_PG_MODE="docker"
-        wait_for_pg
+        wait_for_pg_in_container
+        return 0
+    fi
+    if command -v pg_isready > /dev/null 2>&1 && pg_isready -h 127.0.0.1 -p "$APP_PG_PORT" > /dev/null 2>&1; then
+        APP_PG_MODE="reuse"
+        log "PostgreSQL already running on :${APP_PG_PORT}."
         return 0
     fi
     if [[ "$OSTYPE" == "darwin"* ]] && command -v brew > /dev/null 2>&1; then
@@ -45,13 +52,16 @@ ensure_postgres() {
         if [ -n "$formula" ]; then
             brew services start "$formula" > /dev/null
             APP_PG_MODE="brew"
+            require_command pg_isready
             wait_for_pg
             return 0
         fi
     fi
-    die "PostgreSQL is not running. Start Postgres or Docker, then re-run."
+    die "PostgreSQL is not running. Start Docker (preferred) or a local Postgres, then re-run."
 }
 
+# Host-level readiness check (reuse/brew modes only — those paths already imply a
+# Postgres client exists on the host).
 wait_for_pg() {
     for _ in $(seq 1 30); do
         pg_isready -h 127.0.0.1 -p "$APP_PG_PORT" > /dev/null 2>&1 && return 0
@@ -60,26 +70,41 @@ wait_for_pg() {
     die "PostgreSQL did not become ready on :${APP_PG_PORT}."
 }
 
+# Docker mode: check readiness INSIDE the container via `docker compose exec`, never
+# via a host-installed pg_isready.
+wait_for_pg_in_container() {
+    for _ in $(seq 1 30); do
+        docker compose -f "$PROJECT_DIR/docker-compose.yml" exec -T postgres pg_isready -U postgres > /dev/null 2>&1 && return 0
+        sleep 1
+    done
+    die "PostgreSQL (container) did not become ready on :${APP_PG_PORT}."
+}
+
 ensure_database() {
     [ "$HAS_DB" = "true" ] || return 0
     case "$APP_PG_MODE" in
-        reuse|brew) APP_DB_URL="postgres://${USER}@127.0.0.1:${APP_PG_PORT}/${APP_DB_NAME}"; create_db_as_local_user ;;
-        docker) APP_DB_URL="postgres://postgres:postgres@127.0.0.1:${APP_PG_PORT}/${APP_DB_NAME}"; create_db_as_postgres_pwd ;;
+        reuse|brew) APP_DB_URL="postgres://${USER}@127.0.0.1:${APP_PG_PORT}/${APP_DB_NAME}"; require_command psql; require_command createdb; create_db_as_local_user ;;
+        docker) APP_DB_URL="postgres://postgres:postgres@127.0.0.1:${APP_PG_PORT}/${APP_DB_NAME}"; create_db_in_container ;;
         *) die "unknown APP_PG_MODE=${APP_PG_MODE}" ;;
     esac
     log "Database ready: ${APP_DB_NAME}."
 }
 
+# reuse/brew modes only — host Postgres client required.
 create_db_as_local_user() {
     psql -h 127.0.0.1 -p "$APP_PG_PORT" -U "$USER" -d postgres -tAc \
         "SELECT 1 FROM pg_database WHERE datname='${APP_DB_NAME}'" 2>/dev/null | grep -q 1 && return 0
     createdb -h 127.0.0.1 -p "$APP_PG_PORT" -U "$USER" "$APP_DB_NAME"
 }
 
-create_db_as_postgres_pwd() {
-    PGPASSWORD=postgres psql -h 127.0.0.1 -p "$APP_PG_PORT" -U postgres -d postgres -tAc \
+# Docker mode: run psql/createdb INSIDE the container instead of requiring a
+# Postgres client on the host.
+create_db_in_container() {
+    docker compose -f "$PROJECT_DIR/docker-compose.yml" exec -T postgres \
+        psql -U postgres -d postgres -tAc \
         "SELECT 1 FROM pg_database WHERE datname='${APP_DB_NAME}'" 2>/dev/null | grep -q 1 && return 0
-    PGPASSWORD=postgres createdb -h 127.0.0.1 -p "$APP_PG_PORT" -U postgres "$APP_DB_NAME"
+    docker compose -f "$PROJECT_DIR/docker-compose.yml" exec -T postgres \
+        createdb -U postgres "$APP_DB_NAME"
 }
 
 is_label_alive() {
