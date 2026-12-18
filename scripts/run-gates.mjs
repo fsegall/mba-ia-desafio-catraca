@@ -22,6 +22,7 @@ const GATES = [
   ["ESLint", NODE, [resolveBin("eslint"), ".", "--max-warnings=0"]],
   ["Dependency Cruiser", NODE, [resolveBin("depcruise"), "src", "--config", ".dependency-cruiser.cjs"]],
   ["Architecture", NODE, [resolveBin("tsx"), "scripts/check-architecture.ts"]],
+  ["Backend Tests", NODE, [resolveBin("vitest"), "run", "--passWithNoTests"]],
   ["Madge", NODE, [resolveBin("madge"), "--circular", "--extensions", "ts", "--json", "src"]],
   ["Knip", NODE, [resolveBin("knip")]],
 ];

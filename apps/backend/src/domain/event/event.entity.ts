@@ -135,10 +135,14 @@ export class Event {
   /**
    * Vagas disponíveis a partir da ocupação já conhecida (tickets em
    * pending/confirmed) — leitura derivada, nunca negativa. Usada pela
-   * vitrine pública (F03); quem conta a ocupação é o chamador (lê
-   * TicketRepository), este método só aplica a regra capacidade - ocupação.
+   * vitrine pública (F03) e pelo painel do organizador (F08); quem conta a
+   * ocupação é o chamador (lê TicketRepository), este método só aplica a
+   * regra capacidade - ocupação. Um evento `cancelled` nunca tem vaga
+   * disponível (R11 — é terminal e imutável), independente de quantos
+   * tickets confirmados/pendentes ainda existam na contagem de ocupação.
    */
   availableSeats(occupiedSeats: number): number {
+    if (this.props.status === "cancelled") return 0;
     return Math.max(0, this.props.capacityTotal - occupiedSeats);
   }
 

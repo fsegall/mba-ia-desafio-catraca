@@ -35,24 +35,41 @@ kill_pid_file() {
     rm -f "$pid_file"
 }
 
-drop_database() {
+stop_docker_postgres() {
+    [ -f "$PROJECT_DIR/docker-compose.yml" ] || return 1
+    command -v docker > /dev/null 2>&1 || return 1
+    docker compose -f "$PROJECT_DIR/docker-compose.yml" ps -q postgres 2>/dev/null | grep -q . || return 1
+
+    if $CLEAN; then
+        docker compose -f "$PROJECT_DIR/docker-compose.yml" down -v
+        log "Postgres container stopped and volume removed (docker compose down -v)."
+    else
+        docker compose -f "$PROJECT_DIR/docker-compose.yml" down
+        log "Postgres container stopped (docker compose down)."
+    fi
+    return 0
+}
+
+drop_database_host() {
     [ "$HAS_DB" = "true" ] || return 0
     command -v pg_isready > /dev/null 2>&1 || return 0
     pg_isready -h 127.0.0.1 -p "$APP_PG_PORT" > /dev/null 2>&1 || return 0
-
-    if [ -f "$PROJECT_DIR/docker-compose.yml" ] && command -v docker > /dev/null 2>&1 \
-        && docker ps --format '{{.Names}}' 2>/dev/null | grep -qE '(^|[-_])postgres([-_]|$)'; then
-        PGPASSWORD=postgres dropdb --if-exists -h 127.0.0.1 -p "$APP_PG_PORT" -U postgres "$APP_DB_NAME" || true
-        return
-    fi
     dropdb --if-exists -h 127.0.0.1 -p "$APP_PG_PORT" -U "$USER" "$APP_DB_NAME" || true
 }
 
 kill_pid_file "backend"
 kill_pid_file "web"
 
+# Docker mode owns the Postgres container, so stopping always brings it down
+# (not only on --clean) — leaving it running after `stop.sh` defeats the
+# point of stopping the project. Non-docker (reuse/brew) modes never had a
+# container to tear down; dropping the branch database there stays a
+# --clean-only reset, same as before.
+if ! stop_docker_postgres && $CLEAN; then
+    drop_database_host
+fi
+
 if $CLEAN; then
-    drop_database
     log "Clean complete."
 fi
 

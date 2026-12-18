@@ -116,6 +116,20 @@ describe("GetEventPanelUseCase", () => {
     });
   });
 
+  it("returns availableSeats: 0 for a cancelled event, even with confirmed tickets still on record (R11)", async () => {
+    const event = publishedEvent({ capacityTotal: 10 });
+    event.cancel();
+    const tickets = [
+      restoredTicket(event.id, { status: "confirmed" }),
+      restoredTicket(event.id, { status: "confirmed" }),
+    ];
+    const useCase = new GetEventPanelUseCase(new FakeEventRepository([event]), new FakeTicketRepository(tickets));
+
+    const output = await useCase.execute({ eventId: event.id, organizerId: ORGANIZER_A });
+
+    expect(output.availableSeats).toBe(0);
+  });
+
   it("returns EVENT_NOT_FOUND when a different organizer requests the panel directly", async () => {
     const event = publishedEvent();
     const useCase = new GetEventPanelUseCase(new FakeEventRepository([event]), new FakeTicketRepository([]));
