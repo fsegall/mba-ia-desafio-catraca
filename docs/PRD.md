@@ -412,6 +412,7 @@ graph TD
 - Compra feita pela API ocupa vaga e aparece no painel do evento exatamente como uma compra feita pela vitrine.
 
 ### Cross-Feature Integration
+- **F02 ← F01**: toda ação de gestão de evento (criar, editar, publicar, listar `/events/mine`, acessar a URL de gestão) resolve o organizador exclusivamente a partir da sessão autenticada por F01 — o evento é sempre persistido com o `organizerId` do usuário autenticado pela sessão, nunca de um valor recebido no corpo da requisição; e o escopo por organizador (R13: organizador B não vê nem acessa evento de A) depende inteiramente dessa identidade resolvida por F01 (F01 → F02).
 - **F03 ← F02**: um evento recém-publicado por um organizador aparece na vitrine pública na consulta seguinte, e some da vitrine imediatamente após ser cancelado (F02 → F03).
 - **F03 ← F04**: depois que uma compra pela API esgota a última vaga de um evento, a vitrine (consultada por um visitante) passa a exibir "Ingressos esgotados" para esse evento, sem exigir republicação (F04 → F03).
 - **F04 ← F02**: editar o preço de um evento publicado não altera o preço de um ingresso comprado antes da edição, mas se aplica a uma compra feita depois (F02 → F04 → F08, verificável no painel).

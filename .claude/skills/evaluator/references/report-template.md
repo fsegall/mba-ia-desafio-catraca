@@ -17,6 +17,8 @@ Placeholders are written as `<like-this>`. Lists with no entries collapse to a s
 
 **Run:** `<ISO-timestamp>`
 **Branch:** `<git branch>`
+**Commit:** `<full git commit SHA of HEAD at the start of this run>`
+**Tool / Model:** `<agent harness running the evaluator> / <model identifier>`
 **Status:** `clean | fail | fail (gate <name>) | pending | aborted at step <N> | aborted at item <ID>: <reason>`
 **Items:** `<P>` PASS · `<F>` FAIL · `<B>` BLOCKED · `<M>` MANUAL · `<S>` SKIPPED (out of `<total>`)
 **ACs:** `<V>` ✓ verified · `<X>` ✗ failed · `<U>` ⊘ undetermined (out of `<total>`)

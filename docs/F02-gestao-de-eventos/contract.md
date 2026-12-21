@@ -33,6 +33,7 @@ Each gate must pass for the feature to be considered ready.
 | Reduzir a lotação abaixo das vagas ocupadas é rejeitado; aumentar é aceito (R03). | API-EDIT-CAPACITY-01, API-EDIT-CAPACITY-02 |
 | Cada evento tem uma URL de gestão própria e estável (R04). | API-DETAIL-01 |
 | Organizador B não vê o evento de A na própria listagem, nem consegue ver nome, números ou ingressos ao acessar diretamente a URL de gestão do evento de A (R13). | API-LIST-01, API-DETAIL-02 |
+| F02 ← F01: toda ação de gestão de evento resolve o organizador a partir da sessão autenticada por F01 — o evento é persistido com o `organizerId` do usuário da sessão (nunca do corpo da requisição), e o escopo por organizador (R13) depende inteiramente dessa identidade. | API-CREATE-01, API-LIST-01, API-DETAIL-02 |
 
 *Nota: a metade de R03 que rejeita reduzir a lotação abaixo de ocupação real (ingressos existentes) é coberta no contrato de F04, que tem esta feature no próprio fechamento de dependência — ver `docs/PRD.md`, nota de modelagem no Cross-Feature Integration. Esta feature só exercita o caso em que a ocupação é zero (verdadeiro em todo o seu fechamento de dependência isolado). O critério sobre evento `rascunho` não aparecer na vitrine/API de parceiros é coberto nos contratos de F03/F09 (esta feature não expõe listagem pública).*
 
